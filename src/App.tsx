@@ -346,6 +346,14 @@ export const AppContent: React.FC = () => {
   ]);
 
   useEffect(() => {
+    if (isLoggedIn && !isLocked && shop.settings?.cloud_speech_consent_at) {
+      speechSynthesizer.prewarmCommonPhrases(language, {
+        cloudSpeechEnabled: shop.settings?.cloud_speech_enabled,
+      });
+    }
+  }, [isLoggedIn, isLocked, language, shop.settings?.cloud_speech_enabled, shop.settings?.cloud_speech_consent_at]);
+
+  useEffect(() => {
     if (isLoggedIn && !isLocked && activeTab === 'today' && dailySummaryVoiceText) {
       speechSynthesizer.prewarm(dailySummaryVoiceText, language, {
         cloudSpeechEnabled: shop.settings?.cloud_speech_enabled,

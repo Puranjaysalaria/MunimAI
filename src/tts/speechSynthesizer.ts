@@ -834,6 +834,20 @@ export class SpeechSynthesizer {
     }
   }
 
+  /** Pre-warms short common acknowledgement phrases so Yes/No/Cancel voice replies play with zero lag. */
+  prewarmCommonPhrases(lang: LanguageCode | string = 'hi', options?: { cloudSpeechEnabled?: boolean }): void {
+    const code = (lang || 'hi').slice(0, 2);
+    const phrases =
+      code === 'en'
+        ? ['Cancelled.', 'Yes, what should I record?', 'Transaction recorded.']
+        : code === 'pa'
+        ? ['ਰੱਦ ਕਰ ਦਿੱਤਾ ਗਿਆ।', 'ਹਾਂ ਜੀ, ਕੀ ਲਿਖਣਾ ਹੈ?']
+        : ['रद्द कर दिया गया।', 'हाँ, बताइए क्या लिखना है?'];
+    for (const p of phrases) {
+      void this.prewarm(p, code, options);
+    }
+  }
+
   /**
    * Provider order for speaking:
    * 1. Pre-recorded pack

@@ -234,7 +234,18 @@ export const BillScanModal: React.FC<BillScanModalProps> = ({
         }
       }
 
-      // 3. Check for confirmation / "yes" / "save" intent (only when not editing a numbered item price)
+      // 3. Check for confirmation / "yes" / "save" or "no" / "cancel" intent (only when not editing a numbered item price)
+      const latinNo = /\b(no|nahi|naa|cancel|close|skip|discard|mat\s*karo|band\s*karo)\b/i;
+      const indicNo = /(?:^|\s|[^\p{L}\p{N}])(नहीं|रद्द|बंद\s*करो|ਨਹੀਂ|ਰੱਦ)(?:$|\s|[^\p{L}\p{N}])/u;
+      if ((!numMatches || numMatches.length === 0) && (latinNo.test(lower) || indicNo.test(text))) {
+        stopVoiceListening();
+        triggerHaptic('stop');
+        playAudioCue('cancel');
+        speechSynthesizer.speak(language === 'en' ? 'Cancelled.' : 'रद्द कर दिया गया।', language);
+        onClose();
+        return;
+      }
+
       const latinYes = /\b(haan|ha|haa|yes|yeah|yup|ok|okay|confirm|save|apply|theek\s*hai|theek|sahi|sahi\s*hai|kar\s*do|done|right|aaho|ho|update\s*(?:prices?|all|it|items?)?)\b/i;
       const indicYes = /(?:^|\s|[^\p{L}\p{N}])(हाँ|हां|हाँजी|जी\s*हाँ|लिख\s*दो|कर\s*दो|ठीक\s*है|सही\s*है|ਹਾਂ|ਹਾਂਜੀ|ਜੀ\s*ਹਾਂ|ਆਹੋ|ਠੀਕ\s*ਹੈ)(?:$|\s|[^\p{L}\p{N}])/u;
 
@@ -243,7 +254,7 @@ export const BillScanModal: React.FC<BillScanModalProps> = ({
         return;
       }
     },
-    [language, handleApplyUpdates]
+    [language, handleApplyUpdates, stopVoiceListening, onClose]
   );
 
   const startVoiceListening = useCallback(

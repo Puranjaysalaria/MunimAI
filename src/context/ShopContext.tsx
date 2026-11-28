@@ -222,12 +222,10 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         let activeShopId = shop.id;
 
-        // Self-heal missing shop.id for an active Supabase session
-        if (!activeShopId || activeShopId === DEMO_SHOP_ID) {
-          const { data: sessionData } = await supabase.auth.getSession();
-          const authUser = sessionData?.session?.user;
-          if (!authUser) return;
-
+        // Always verify active Supabase session's authoritative shop_id (prevents 42501 RLS mismatch)
+        const { data: sessionData } = await supabase.auth.getSession();
+        const authUser = sessionData?.session?.user;
+        if (authUser) {
           const { data: existingUser } = await supabase
             .from('users')
             .select('*')
@@ -235,17 +233,19 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
             .maybeSingle();
 
           if (existingUser?.shop_id) {
-            activeShopId = existingUser.shop_id;
-            setUser(existingUser as User);
-            localStorage.setItem(`${STORAGE_KEY_PREFIX}user`, JSON.stringify(existingUser));
-            const { data: shopProfile } = await supabase
-              .from('shops')
-              .select('*')
-              .eq('id', activeShopId)
-              .maybeSingle();
-            if (shopProfile) {
-              setShop(shopProfile as Shop);
-              localStorage.setItem(`${STORAGE_KEY_PREFIX}shop`, JSON.stringify(shopProfile));
+            if (existingUser.shop_id !== activeShopId) {
+              activeShopId = existingUser.shop_id;
+              setUser(existingUser as User);
+              localStorage.setItem(`${STORAGE_KEY_PREFIX}user`, JSON.stringify(existingUser));
+              const { data: shopProfile } = await supabase
+                .from('shops')
+                .select('*')
+                .eq('id', activeShopId)
+                .maybeSingle();
+              if (shopProfile) {
+                setShop(shopProfile as Shop);
+                localStorage.setItem(`${STORAGE_KEY_PREFIX}shop`, JSON.stringify(shopProfile));
+              }
             }
           } else if (sessionData.session?.access_token) {
             const provRes = await fetch('/api/register', {

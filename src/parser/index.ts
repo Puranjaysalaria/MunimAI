@@ -49,13 +49,16 @@ export async function parseSpeech(
     'play_proof',
   ];
 
-  const isLowStockQuery = /(low\s*stock|kam\s*stock|khatam\s*stock|ghatt\s*stock|show\s*low)/i.test(rawText);
+  const isLowStockQuery =
+    /(low\s*stock|low\s*running|running\s*low|running\s*out|almost\s*out|finishing|kam\s*stock|khatam\s*stock|ghatt\s*stock|show\s*low|list\s*low)/i.test(
+      rawText
+    );
 
   let result: ParseResult;
   if (
     ruleRes.intent !== 'unknown' &&
     !multilingualOverrideIntents.includes(ruleRes.intent) &&
-    !(ruleRes.intent === 'stock' && isLowStockQuery) &&
+    !((ruleRes.intent === 'stock' || ruleRes.intent === 'open_stock') && isLowStockQuery) &&
     ruleRes.confidence >= 0.8
   ) {
     result = ruleRes;
@@ -149,6 +152,20 @@ export async function parseSpeech(
 
   // 3. Item resolution with cross-script matcher
   let matchedItem: Item | null = result.matchedItem || null;
+  if (cleanResult.intent === 'stock' && !cleanResult.item && rawText) {
+    const extractedItem = rawText
+      .toLowerCase()
+      .replace(
+        /\b(how|much|many|is|are|left|available|remaining|in|stock|inventory|do|we|have|any|check|tell|me|about|for|of|the|kitna|kitni|kitne|baki|hai|mein|ka|ki)\b/gi,
+        ' '
+      )
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (extractedItem.length > 1) {
+      cleanResult.item = extractedItem;
+    }
+  }
   if (cleanResult.item && context.items) {
     const itemMatch = resolveCrossScriptItem(cleanResult.item, context.items);
     matchedItem = itemMatch.matchedItem;

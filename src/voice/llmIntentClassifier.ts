@@ -60,19 +60,37 @@ export class MockIntentClassifier implements IntentClassifierProvider {
 
     // 3. Low stock / finishing items inquiry paraphrases
     if (
-      /\b(low|running\s*low|running\s*out|almost\s*out|finishing|short|empty|khatam|kam|ghatt)\b/i.test(lower) &&
-      /\b(item|items|stock|product|products|goods|maal|saman|what|which|kya|kaun)\b/i.test(lower)
+      /\b(low|low\s*running|running\s*low|running\s*out|almost\s*out|finishing|short|empty|khatam|kam|ghatt)\b/i.test(
+        lower
+      ) &&
+      /\b(item|items|stock|product|products|goods|maal|saman|what|which|list|show|tell|kya|kaun)\b/i.test(lower)
     ) {
       return { intent: 'show_low_stock', confidence: 0.92, reasoning: 'Semantic low stock inquiry match' };
     }
 
     // 4. Open stock / Stock level inquiry
-    if (/\b(stock|inventory|godown|warehouse|maal)\b/i.test(lower)) {
+    if (/\b(stock|inventory|godown|warehouse|maal|available|in\s*stock)\b/i.test(lower)) {
       if (/\b(low|kam|out|ghatt|running|finishing|khatam)\b/i.test(lower)) {
         return { intent: 'show_low_stock', confidence: 0.92, reasoning: 'Matched low stock keywords' };
       }
-      if (/\b(how\s*(?:much|many)|kitna|kitni|kitne|left|available|remaining|baki)\b/i.test(lower)) {
-        return { intent: 'stock', confidence: 0.89, item: text, reasoning: 'Semantic item stock check' };
+      if (
+        /\b(how\s*(?:much|many)|kitna|kitni|kitne|left|available|remaining|baki|do\s+we\s+have|is\s+there|have\s+any|check)\b/i.test(
+          lower
+        )
+      ) {
+        const cleanedItem = lower
+          .replace(
+            /\b(how|much|many|is|are|left|available|remaining|in|stock|inventory|do|we|have|any|check|tell|me|about|for|of|the|kitna|kitni|kitne|baki|hai)\b/gi,
+            ' '
+          )
+          .replace(/\s+/g, ' ')
+          .trim();
+        return {
+          intent: 'stock',
+          item: cleanedItem || text,
+          confidence: 0.89,
+          reasoning: 'Semantic item stock check',
+        };
       }
       return { intent: 'open_stock', confidence: 0.88, reasoning: 'Semantic open stock view' };
     }

@@ -196,7 +196,7 @@ export class GnaniSttProvider implements STTProvider {
             analyser.fftSize = 512;
             src.connect(analyser);
             const buf = new Float32Array(analyser.fftSize);
-            const vad = new AdaptiveVadTracker({ minSpeechMs: 300, trailingSilenceMs: 1200 });
+            const vad = new AdaptiveVadTracker({ minSpeechMs: 250, trailingSilenceMs: 750 });
             this.vadTimer = setInterval(() => {
               analyser.getFloatTimeDomainData(buf);
               let sumSq = 0;

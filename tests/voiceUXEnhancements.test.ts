@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { resolveOrdinalSelection, buildNumberedCustomerPrompt } from '../src/voice/ordinalMatcher';
 import { parseWithRules } from '../src/parser/ruleParser';
+import { parseSpeech } from '../src/parser';
 import type { Customer } from '../src/types/schema';
 
 const MOCK_CUSTOMERS: Customer[] = [
@@ -76,5 +77,24 @@ describe('Voice UX Enhancements (Disambiguation, Undo, Last Record)', () => {
       const res = parseWithRules(phrase, { customers: MOCK_CUSTOMERS, items: [] });
       expect(res.intent).toBe('undo');
     }
+  });
+
+  it('routes non-hardcoded low-running and missing-item stock queries accurately', async () => {
+    const lowRes = await parseSpeech('list low running items', {
+      customers: MOCK_CUSTOMERS,
+      items: [],
+      language: 'en',
+      isOnline: false,
+    });
+    expect(lowRes.intent).toBe('show_low_stock');
+
+    const missingStockRes = await parseSpeech('do we have paneer in stock', {
+      customers: MOCK_CUSTOMERS,
+      items: [],
+      language: 'en',
+      isOnline: false,
+    });
+    expect(missingStockRes.intent).toBe('stock');
+    expect(missingStockRes.item).toContain('paneer');
   });
 });

@@ -553,6 +553,20 @@ export function useVoiceController({
 
             const stockReply = generateStockVoiceReply(analysis, language);
             speechSynthesizer.speak(stockReply, language);
+          } else if (
+            result.item &&
+            result.item.trim().length > 1 &&
+            !/^(stock|inventory|items?|maal|saman)$/i.test(result.item.trim())
+          ) {
+            const missingName = result.item.trim();
+            const notFoundMsg =
+              language === 'en'
+                ? `${missingName} was not found in your stock.`
+                : language === 'pa'
+                ? `${missingName} ਤੁਹਾਡੇ ਸਟਾਕ ਵਿੱਚ ਨਹੀਂ ਮਿਲਿਆ।`
+                : `${missingName} आपके स्टॉक में नहीं मिला।`;
+            triggerHaptic('warning');
+            speechSynthesizer.speak(notFoundMsg, language);
           } else {
             const lowCount = analyses.filter((a) => a.isLowStock).length;
             const genericReply =
