@@ -88,8 +88,20 @@ export const BillScanModal: React.FC<BillScanModalProps> = ({
   const sttProviderRef = useRef<STTProvider | null>(null);
   const extractedItemsRef = useRef<ExtractedBillItem[]>([]);
   extractedItemsRef.current = extractedItems;
+  const isOpenRef = useRef(isOpen);
+  isOpenRef.current = isOpen;
+  const startVoiceListeningRef = useRef<(items?: ExtractedBillItem[]) => void>(() => {});
 
   useEffect(() => {
+    if (!isOpen) {
+      speechSynthesizer.stop();
+      if (sttProviderRef.current) {
+        try {
+          sttProviderRef.current.stopListening();
+        } catch {}
+      }
+      setIsListening(false);
+    }
     return () => {
       if (sttProviderRef.current) {
         try {
@@ -97,7 +109,7 @@ export const BillScanModal: React.FC<BillScanModalProps> = ({
         } catch {}
       }
     };
-  }, []);
+  }, [isOpen]);
 
   const stopVoiceListening = useCallback(() => {
     if (sttProviderRef.current) {
@@ -213,7 +225,11 @@ export const BillScanModal: React.FC<BillScanModalProps> = ({
               : `${localizedName} का दाम ₹${newPrice} कर दिया गया है। सेव करने के लिए 'हाँ' कहें।`;
 
           setVoiceFeedback(feedback);
-          speechSynthesizer.speak(feedback, language);
+          speechSynthesizer.speak(feedback, language).then(() => {
+            if (isOpenRef.current) {
+              startVoiceListeningRef.current(extractedItemsRef.current);
+            }
+          });
           return;
         }
       }
@@ -271,6 +287,7 @@ export const BillScanModal: React.FC<BillScanModalProps> = ({
     },
     [language, handleVoiceInput]
   );
+  startVoiceListeningRef.current = startVoiceListening;
 
   if (!isOpen) return null;
 
