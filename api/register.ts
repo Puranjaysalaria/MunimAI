@@ -141,6 +141,140 @@ async function handleRegister(req: VercelRequest, res: VercelResponse) {
     }
   }
 
+  // Authenticated shop-scoped persistence fallback (verifies JWT & derives shop_id strictly from users table)
+  if (
+    action === 'upsert_item' ||
+    action === 'insert_transaction' ||
+    action === 'upsert_customer' ||
+    action === 'load_shop_data'
+  ) {
+    const authHeader = String(req.headers?.authorization || '').trim();
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!token) {
+      res.status(401).json({ success: false, error: 'Unauthorized' });
+      return;
+    }
+    try {
+      const { data: userData, error: userErr } = await supabaseAdmin.auth.getUser(token);
+      if (userErr || !userData?.user?.id) {
+        res.status(401).json({ success: false, error: 'Invalid session' });
+        return;
+      }
+      const { data: userRow } = await supabaseAdmin
+        .from('users')
+        .select('*')
+        .eq('id', userData.user.id)
+        .maybeSingle();
+
+      if (!userRow?.shop_id) {
+        res.status(403).json({ success: false, error: 'No shop linked to user' });
+        return;
+      }
+      const verifiedShopId = userRow.shop_id;
+
+      if (action === 'load_shop_data') {
+        const [shopRes, custRes, itemRes, txRes] = await Promise.all([
+          supabaseAdmin.from('shops').select('*').eq('id', verifiedShopId).maybeSingle(),
+          supabaseAdmin.from('customers').select('*').eq('shop_id', verifiedShopId).order('created_at', { ascending: false }),
+          supabaseAdmin.from('items').select('*').eq('shop_id', verifiedShopId),
+          supabaseAdmin.from('transactions').select('*').eq('shop_id', verifiedShopId).order('created_at', { ascending: false }).limit(100),
+        ]);
+        res.status(200).json({
+          success: true,
+          user: userRow,
+          shop: shopRes.data || null,
+          customers: custRes.data || [],
+          items: itemRes.data || [],
+          transactions: txRes.data || [],
+        });
+        return;
+      }
+
+      if (action === 'upsert_item' && payload.item) {
+        const it = payload.item;
+        const row = {
+          id: it.id || crypto.randomUUID(),
+          shop_id: verifiedShopId,
+          name: String(it.name || 'Item'),
+          synonyms: Array.isArray(it.synonyms) ? it.synonyms : [],
+          unit: it.unit || 'piece',
+          cost_price: Number(it.cost_price) || 0,
+          selling_price: Number(it.selling_price) || 0,
+          current_stock: Number(it.current_stock) || 0,
+          min_threshold: Number(it.min_threshold) || 3,
+          created_at: it.created_at || new Date().toISOString(),
+        };
+        const { data, error } = await supabaseAdmin.from('items').upsert(row).select().maybeSingle();
+        if (error) {
+          res.status(400).json({ success: false, error: error.message });
+          return;
+        }
+        res.status(200).json({ success: true, item: data || row });
+        return;
+      }
+
+      if (action === 'upsert_customer' && payload.customer) {
+        const c = payload.customer;
+        const row = {
+          id: c.id || crypto.randomUUID(),
+          shop_id: verifiedShopId,
+          name: String(c.name || 'Customer'),
+          phone: c.phone || null,
+          preferred_language: c.preferred_language || 'hi',
+          address_note: c.address_note || null,
+          credit_limit: Number(c.credit_limit) || 5000,
+          balance_owed: Number(c.balance_owed) || 0,
+          trust_score: Number(c.trust_score) || 85,
+          created_at: c.created_at || new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+        const { data, error } = await supabaseAdmin.from('customers').upsert(row).select().maybeSingle();
+        if (error) {
+          res.status(400).json({ success: false, error: error.message });
+          return;
+        }
+        res.status(200).json({ success: true, customer: data || row });
+        return;
+      }
+
+      if (action === 'insert_transaction' && payload.transaction) {
+        const tx = payload.transaction;
+        const row = {
+          id: tx.id || crypto.randomUUID(),
+          shop_id: verifiedShopId,
+          type: tx.type,
+          amount: Number(tx.amount) || 0,
+          items: Array.isArray(tx.items) ? tx.items : [],
+          customer_id: tx.customer_id || null,
+          confirmed_by_voice: Boolean(tx.confirmed_by_voice),
+          voice_transcript: tx.voice_transcript || null,
+          proof_clip_path: tx.proof_clip_path || null,
+          created_at: tx.created_at || new Date().toISOString(),
+        };
+        const { data, error } = await supabaseAdmin.from('transactions').insert(row).select().maybeSingle();
+        if (error) {
+          res.status(400).json({ success: false, error: error.message });
+          return;
+        }
+        if (tx.customer_id && typeof payload.updatedBalance === 'number') {
+          await supabaseAdmin
+            .from('customers')
+            .update({ balance_owed: Math.max(0, payload.updatedBalance), updated_at: new Date().toISOString() })
+            .eq('id', tx.customer_id)
+            .eq('shop_id', verifiedShopId);
+        }
+        res.status(200).json({ success: true, transaction: data || row });
+        return;
+      }
+
+      res.status(400).json({ success: false, error: 'Invalid sync payload' });
+      return;
+    } catch {
+      res.status(503).json({ success: false, error: 'Sync failed' });
+      return;
+    }
+  }
+
   const email = String(payload.email || '').trim().toLowerCase();
   const password = String(payload.password || '');
   const shopName = String(payload.shopName || '').trim();

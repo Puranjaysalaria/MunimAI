@@ -277,14 +277,38 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
           supabase.from('transactions').select('*').eq('shop_id', activeShopId).order('created_at', { ascending: false }).limit(60),
         ]);
 
-        if (cRes.data) {
-          setCustomers(cRes.data as Customer[]);
+        let cloudCustomers = (cRes.data as Customer[] | null) || [];
+        let cloudItems = (iRes.data as Item[] | null) || [];
+        let cloudTxs = (tRes.data as any[] | null) || [];
+
+        // Fallback to authenticated server-side load if client RLS returned empty/error
+        if ((cRes.error || iRes.error || tRes.error || (cloudCustomers.length === 0 && cloudItems.length === 0 && cloudTxs.length === 0)) && sessionData?.session?.access_token) {
+          try {
+            const srvRes = await fetch('/api/register', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${sessionData.session.access_token}`,
+              },
+              body: JSON.stringify({ action: 'load_shop_data' }),
+            });
+            const srvData = await srvRes.json().catch(() => ({}));
+            if (srvRes.ok && srvData.success) {
+              if (Array.isArray(srvData.customers)) cloudCustomers = srvData.customers;
+              if (Array.isArray(srvData.items)) cloudItems = srvData.items;
+              if (Array.isArray(srvData.transactions)) cloudTxs = srvData.transactions;
+            }
+          } catch {}
         }
-        if (iRes.data) {
-          setItems(iRes.data as Item[]);
+
+        if (cloudCustomers.length > 0) {
+          setCustomers(cloudCustomers);
         }
-        if (tRes.data) {
-          const mappedTxs: Transaction[] = tRes.data.map((row: any) => ({
+        if (cloudItems.length > 0) {
+          setItems(cloudItems);
+        }
+        if (cloudTxs.length > 0) {
+          const mappedTxs: Transaction[] = cloudTxs.map((row: any) => ({
             id: row.id,
             shop_id: row.shop_id,
             type: row.type,
@@ -796,8 +820,18 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
             current_stock: nextItem.current_stock,
           })
           .eq('id', nextItem.id)
-          .then(({ error }) => {
-            if (error) console.warn('Item price sync skipped:', error.message);
+          .then(async ({ error }) => {
+            if (error) {
+              const { data: sData } = await supabase.auth.getSession();
+              const tok = sData?.session?.access_token;
+              if (tok) {
+                await fetch('/api/register', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
+                  body: JSON.stringify({ action: 'upsert_item', item: nextItem }),
+                }).catch(() => {});
+              }
+            }
           });
       }
       return { success: true, previousItem: prevItem, updatedItem: nextItem };
@@ -828,8 +862,18 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       supabase
         .from('items')
         .insert(createdItem)
-        .then(({ error }) => {
-          if (error) console.warn('New item sync skipped:', error.message);
+        .then(async ({ error }) => {
+          if (error) {
+            const { data: sData } = await supabase.auth.getSession();
+            const tok = sData?.session?.access_token;
+            if (tok) {
+              await fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
+                body: JSON.stringify({ action: 'upsert_item', item: createdItem }),
+              }).catch(() => {});
+            }
+          }
         });
     }
 
@@ -1016,7 +1060,30 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }).select();
 
         if (error) {
-          console.error('Failed to create customer in cloud:', error);
+          const { data: sData } = await supabase.auth.getSession();
+          const tok = sData?.session?.access_token;
+          if (tok) {
+            const srvRes = await fetch('/api/register', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
+              body: JSON.stringify({
+                action: 'upsert_customer',
+                customer: {
+                  name: custData.name,
+                  phone: custData.phone || null,
+                  preferred_language: custData.preferred_language || 'hi',
+                  address_note: custData.address_note || null,
+                  credit_limit: custData.credit_limit || 5000,
+                  balance_owed: custData.balance_owed || 0,
+                  trust_score: custData.trust_score || 85,
+                },
+              }),
+            });
+            const srvData = await srvRes.json().catch(() => ({}));
+            if (srvRes.ok && srvData.customer?.id) {
+              cloudId = srvData.customer.id;
+            }
+          }
         } else if (data && data[0]) {
           cloudId = data[0].id;
         }
@@ -1060,6 +1127,11 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Save to Supabase Cloud if configured & online
     if (isSupabaseConfigured() && !isOffline) {
       const dbTxId = newTx.id.startsWith('tx-') ? undefined : newTx.id;
+      const cust = newTx.customer_id ? customers.find((c) => c.id === newTx.customer_id) : undefined;
+      const change =
+        newTx.type === 'credit' ? newTx.amount : newTx.type === 'payment' ? -newTx.amount : 0;
+      const updatedBal = cust && change !== 0 ? Math.max(0, Number(cust.balance_owed) + change) : undefined;
+
       supabase
         .from('transactions')
         .insert({
@@ -1074,24 +1146,42 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
           proof_clip_path: newTx.proof_clip_path || null,
           created_at: newTx.created_at,
         })
-        .then(({ error }) => {
-          if (error) console.error('Failed to persist transaction to Supabase:', error);
+        .then(async ({ error }) => {
+          if (error) {
+            const { data: sData } = await supabase.auth.getSession();
+            const tok = sData?.session?.access_token;
+            if (tok) {
+              await fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
+                body: JSON.stringify({
+                  action: 'insert_transaction',
+                  transaction: {
+                    id: dbTxId,
+                    type: newTx.type,
+                    amount: newTx.amount,
+                    items: newTx.items || [],
+                    customer_id: newTx.customer_id || null,
+                    confirmed_by_voice: Boolean(newTx.confirmed_by_voice),
+                    voice_transcript: newTx.voice_transcript || null,
+                    proof_clip_path: newTx.proof_clip_path || null,
+                    created_at: newTx.created_at,
+                  },
+                  updatedBalance: updatedBal,
+                }),
+              }).catch(() => {});
+            }
+          }
         });
 
-      if (newTx.customer_id) {
-        const cust = customers.find((c) => c.id === newTx.customer_id);
-        const change =
-          newTx.type === 'credit' ? newTx.amount : newTx.type === 'payment' ? -newTx.amount : 0;
-        if (cust && change !== 0) {
-          const updatedBal = Math.max(0, Number(cust.balance_owed) + change);
-          supabase
-            .from('customers')
-            .update({ balance_owed: updatedBal, updated_at: new Date().toISOString() })
-            .eq('id', newTx.customer_id)
-            .then(({ error }) => {
-              if (error) console.error('Failed to update customer balance in Supabase:', error);
-            });
-        }
+      if (newTx.customer_id && updatedBal !== undefined) {
+        supabase
+          .from('customers')
+          .update({ balance_owed: updatedBal, updated_at: new Date().toISOString() })
+          .eq('id', newTx.customer_id)
+          .then(({ error }) => {
+            if (error) console.warn('Customer balance update deferred:', error.message);
+          });
       }
     }
 
