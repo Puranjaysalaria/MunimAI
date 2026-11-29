@@ -721,16 +721,26 @@ export class SpeechSynthesizer {
         const endpoint =
           (typeof import.meta !== 'undefined' && import.meta.env?.VITE_TTS_API_URL) || '/api/gnani-tts';
         let authToken = '';
-        try {
-          const { supabase } = await import('../lib/supabase');
-          const { data } = await supabase.auth.getSession();
-          authToken = data?.session?.access_token || '';
-        } catch {
-          authToken = '';
-        }
-        if (!authToken && typeof import.meta !== 'undefined' && import.meta.env?.MODE !== 'test') {
-          this.ttsCooldownUntilMs = Date.now() + 5 * 60_000;
-          return { audioBase64: '', mimeType: '', latencyMs: 0, fallbackReason: 'http_401' };
+        if (typeof import.meta !== 'undefined' && import.meta.env?.MODE !== 'test') {
+          try {
+            const { supabase } = await import('../lib/supabase');
+            let { data } = await supabase.auth.getSession();
+            const expMs = (data?.session?.expires_at || 0) * 1000;
+            if (data?.session && expMs > 0 && expMs <= Date.now() + 30_000) {
+              const refreshed = await supabase.auth.refreshSession().catch(() => ({ data: { session: null } }));
+              data = refreshed.data;
+            }
+            const validExp = (data?.session?.expires_at || 0) * 1000;
+            if (data?.session?.access_token && (!validExp || validExp > Date.now() + 5_000)) {
+              authToken = data.session.access_token;
+            }
+          } catch {
+            authToken = '';
+          }
+          if (!authToken) {
+            this.ttsCooldownUntilMs = Date.now() + 5 * 60_000;
+            return { audioBase64: '', mimeType: '', latencyMs: 0, fallbackReason: 'http_401' };
+          }
         }
         if (options?.epoch !== undefined && options.epoch !== this.speechEpoch) {
           return null;

@@ -149,6 +149,7 @@ export const enIntents: LanguagePhraseTable = {
       patterns: [
         /open\s*(stock|inventory)/i,
         /view\s*(stock|inventory)/i,
+        /\b(?:list|show|view)\s*(?:all\s*)?(?:the\s*)?(?:items?|products?|goods)(?:\s+in\s+stock)?\b/i,
       ],
       confidence: 0.95,
     },

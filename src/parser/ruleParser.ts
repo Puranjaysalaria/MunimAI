@@ -221,11 +221,11 @@ export function parseWithRules(
     };
   }
 
-  // Navigation: Open Stock Inventory ("Stock kholo", "Stock dikhao", "Dukaan ka stock")
+  // Navigation: Open Stock Inventory ("Stock kholo", "Stock dikhao", "List all the items")
   if (
-    /\b(stock\s*kholo|stock\s*dikhao|dukaan\s*ka\s*stock|dukan\s*da\s*stock|open\s*stock|show\s*stock|open\s*inventory|show\s*inventory|go\s*to\s*stock|stock\s*screen|stock\s*tab)\b/i.test(lower) ||
-    /(ਸਟਾਕ\s*ਖੋਲ੍ਹੋ|ਸਟਾਕ\s*ਦਿਖਾਓ|ਦੁਕਾਨ\s*ਦਾ\s*ਸਟਾਕ)/.test(rawTrimmed) ||
-    /(स्टॉक\s*खोलो|स्टॉक\s*दिखाओ|दुकान\s*का\s*स्टॉक)/.test(rawTrimmed)
+    /\b(stock\s*kholo|stock\s*dikhao|dukaan\s*ka\s*stock|dukan\s*da\s*stock|open\s*stock|show\s*stock|open\s*inventory|show\s*inventory|go\s*to\s*stock|stock\s*screen|stock\s*tab|(?:list|show|view|tell\s*me|what\s*are)\s+(?:all\s+)?(?:the\s+)?(?:items?|products?|goods)(?:\s+in\s+stock)?|saara\s*samaan\s*dikhao|sabhi\s*(?:items?|samaan)\s*(?:dikhao|batao))\b/i.test(lower) ||
+    /(ਸਟਾਕ\s*ਖੋਲ੍ਹੋ|ਸਟਾਕ\s*ਦਿਖਾਓ|ਦੁਕਾਨ\s*ਦਾ\s*ਸਟਾਕ|ਸਾਰਾ\s*ਸਾਮਾਨ\s*ਦਿਖਾਓ)/.test(rawTrimmed) ||
+    /(स्टॉक\s*खोलो|स्टॉक\s*दिखाओ|दुकान\s*का\s*स्टॉक|सारा\s*सामान\s*दिखाओ|सभी\s*सामान\s*दिखाओ)/.test(rawTrimmed)
   ) {
     return {
       intent: 'open_stock',

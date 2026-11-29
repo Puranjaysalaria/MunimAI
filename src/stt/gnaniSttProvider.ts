@@ -151,13 +151,19 @@ export class GnaniSttProvider implements STTProvider {
       return this.fallbackToBrowser(options, callbacks, preCheckFallback);
     }
 
-    // Check auth token BEFORE recording so Demo / unauthenticated sessions immediately use live Browser STT
+    // Check auth token BEFORE recording so Demo / expired sessions immediately use live Browser STT
     if (typeof import.meta !== 'undefined' && import.meta.env?.MODE !== 'test') {
       let hasAuthToken = false;
       try {
         const { supabase } = await import('../lib/supabase');
-        const { data } = await supabase.auth.getSession();
-        hasAuthToken = Boolean(data?.session?.access_token);
+        let { data } = await supabase.auth.getSession();
+        const expMs = (data?.session?.expires_at || 0) * 1000;
+        if (data?.session && expMs > 0 && expMs <= Date.now() + 30_000) {
+          const refreshed = await supabase.auth.refreshSession().catch(() => ({ data: { session: null } }));
+          data = refreshed.data;
+        }
+        const validExp = (data?.session?.expires_at || 0) * 1000;
+        hasAuthToken = Boolean(data?.session?.access_token && (!validExp || validExp > Date.now() + 5_000));
       } catch {
         hasAuthToken = false;
       }
