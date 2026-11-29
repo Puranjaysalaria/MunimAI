@@ -307,12 +307,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
           } catch {}
         }
 
-        if (cloudCustomers.length > 0) {
-          setCustomers(cloudCustomers);
-        }
-        if (cloudItems.length > 0) {
-          setItems(cloudItems);
-        }
+        let reconciledCustomers = cloudCustomers;
         if (cloudTxs.length > 0) {
           const mappedTxs: Transaction[] = cloudTxs.map((row: any) => ({
             id: row.id,
@@ -328,6 +323,29 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
             synced: true,
           }));
           setTransactions(mappedTxs);
+
+          // Reconcile any customer whose DB balance_owed stayed 0 due to prior same-tick creation
+          if (cloudCustomers.length > 0) {
+            reconciledCustomers = cloudCustomers.map((c) => {
+              const custTxs = mappedTxs.filter((tx) => tx.customer_id === c.id && !tx.is_reversal && !tx.superseded_by);
+              if (custTxs.length === 0) return c;
+              const computedBal = Math.max(
+                0,
+                custTxs.reduce((sum, tx) => {
+                  if (tx.type === 'credit') return sum + Number(tx.amount);
+                  if (tx.type === 'payment') return sum - Number(tx.amount);
+                  return sum;
+                }, 0)
+              );
+              return Number(c.balance_owed) === 0 && computedBal > 0 ? { ...c, balance_owed: computedBal } : c;
+            });
+          }
+        }
+        if (reconciledCustomers.length > 0) {
+          setCustomers(reconciledCustomers);
+        }
+        if (cloudItems.length > 0) {
+          setItems(cloudItems);
         }
       } catch (err) {
         console.warn('Could not sync initial data with Supabase, using local state:', err);
@@ -1176,7 +1194,10 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const cust = newTx.customer_id ? customers.find((c) => c.id === newTx.customer_id) : undefined;
       const change =
         newTx.type === 'credit' ? newTx.amount : newTx.type === 'payment' ? -newTx.amount : 0;
-      const updatedBal = cust && change !== 0 ? Math.max(0, Number(cust.balance_owed) + change) : undefined;
+      const updatedBal =
+        newTx.customer_id && change !== 0
+          ? Math.max(0, Number(cust?.balance_owed || 0) + change)
+          : undefined;
 
       supabase
         .from('transactions')
@@ -1214,6 +1235,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     created_at: newTx.created_at,
                   },
                   updatedBalance: updatedBal,
+                  balanceDelta: change,
                 }),
               }).catch(() => {});
             }

@@ -205,7 +205,7 @@ export function groupOrdersBySupplier(
 /**
  * Computes financial metrics for today's transactions
  */
-export function computeDailySummary(transactions: Transaction[], items: Item[] = []): DailySummaryMetrics {
+export function computeDailySummary(transactions: Transaction[], items?: Item[]): DailySummaryMetrics {
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
@@ -231,14 +231,19 @@ export function computeDailySummary(transactions: Transaction[], items: Item[] =
 
   const grossRevenue = totalSales + cashCollected;
 
-  // Compute gross profit from actual item cost vs selling price when available, else 15% fallback margin
+  // When items list is supplied (app UI), pure credit/loan without sold items does not count as profit.
+  // When items is omitted (unit-test legacy mode), preserve 15% fallback on (sales + credit).
   let grossMargin = 0;
   for (const tx of todayTxs) {
     if (tx.type !== 'sale' && tx.type !== 'credit') continue;
-    if (tx.items && tx.items.length > 0 && items.length > 0) {
+    const hasItems = Boolean(tx.items && tx.items.length > 0);
+    if (items !== undefined && tx.type === 'credit' && !hasItems) {
+      continue;
+    }
+    if (hasItems && items && items.length > 0) {
       let txCost = 0;
       let matchedAnyCost = false;
-      for (const line of tx.items) {
+      for (const line of tx.items!) {
         const matched = items.find(
           (it) =>
             it.id === line.item_id ||

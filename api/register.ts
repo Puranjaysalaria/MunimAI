@@ -256,12 +256,24 @@ async function handleRegister(req: VercelRequest, res: VercelResponse) {
           res.status(400).json({ success: false, error: error.message });
           return;
         }
-        if (tx.customer_id && typeof payload.updatedBalance === 'number') {
-          await supabaseAdmin
-            .from('customers')
-            .update({ balance_owed: Math.max(0, payload.updatedBalance), updated_at: new Date().toISOString() })
-            .eq('id', tx.customer_id)
-            .eq('shop_id', verifiedShopId);
+        if (tx.customer_id) {
+          let nextBal = typeof payload.updatedBalance === 'number' ? payload.updatedBalance : undefined;
+          if (nextBal === undefined && typeof payload.balanceDelta === 'number' && payload.balanceDelta !== 0) {
+            const { data: custRow } = await supabaseAdmin
+              .from('customers')
+              .select('balance_owed')
+              .eq('id', tx.customer_id)
+              .eq('shop_id', verifiedShopId)
+              .maybeSingle();
+            nextBal = Math.max(0, Number(custRow?.balance_owed || 0) + payload.balanceDelta);
+          }
+          if (nextBal !== undefined) {
+            await supabaseAdmin
+              .from('customers')
+              .update({ balance_owed: Math.max(0, nextBal), updated_at: new Date().toISOString() })
+              .eq('id', tx.customer_id)
+              .eq('shop_id', verifiedShopId);
+          }
         }
         res.status(200).json({ success: true, transaction: data || row });
         return;
