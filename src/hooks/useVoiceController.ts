@@ -670,10 +670,10 @@ export function useVoiceController({
             const extra = items.length > 5 ? (language === 'en' ? ` and ${items.length - 5} more` : ` और ${items.length - 5} अन्य`) : '';
             stockListReply =
               language === 'en'
-                ? `You have ${items.length} items in stock: ${topItems}${extra}.`
+                ? `Stock opened. You have ${items.length} items in stock: ${topItems}${extra}.`
                 : language === 'pa'
-                ? `ਸਟਾਕ ਵਿੱਚ ${items.length} ਚੀਜ਼ਾਂ ਹਨ: ${topItems}${extra}।`
-                : `स्टॉक में ${items.length} सामान हैं: ${topItems}${extra}।`;
+                ? `ਸਟਾਕ ਖੋਲ੍ਹਿਆ ਗਿਆ। ਸਟਾਕ ਵਿੱਚ ${items.length} ਚੀਜ਼ਾਂ ਹਨ: ${topItems}${extra}।`
+                : `स्टॉक खोला गया। स्टॉक में ${items.length} सामान हैं: ${topItems}${extra}।`;
           }
           lastSpokenTextRef.current = stockListReply;
           speechSynthesizer.speak(stockListReply, language);

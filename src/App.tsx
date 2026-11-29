@@ -358,20 +358,20 @@ export const AppContent: React.FC = () => {
   }, [isLoggedIn, isLocked, shop.id]);
 
   useEffect(() => {
-    if (isLoggedIn && !isLocked && shop.settings?.cloud_speech_enabled !== false) {
+    if (isLoggedIn && !isLocked && shop.id !== '00000000-0000-0000-0000-000000000001' && shop.settings?.cloud_speech_enabled !== false) {
       speechSynthesizer.prewarmCommonPhrases(language, {
         cloudSpeechEnabled: shop.settings?.cloud_speech_enabled,
       });
     }
-  }, [isLoggedIn, isLocked, language, shop.settings?.cloud_speech_enabled]);
+  }, [isLoggedIn, isLocked, shop.id, language, shop.settings?.cloud_speech_enabled]);
 
   useEffect(() => {
-    if (isLoggedIn && !isLocked && activeTab === 'today' && dailySummaryVoiceText) {
+    if (isLoggedIn && !isLocked && shop.id !== '00000000-0000-0000-0000-000000000001' && activeTab === 'today' && dailySummaryVoiceText) {
       speechSynthesizer.prewarm(dailySummaryVoiceText, language, {
         cloudSpeechEnabled: shop.settings?.cloud_speech_enabled,
       });
     }
-  }, [isLoggedIn, isLocked, activeTab, dailySummaryVoiceText, language, shop.settings?.cloud_speech_enabled]);
+  }, [isLoggedIn, isLocked, shop.id, activeTab, dailySummaryVoiceText, language, shop.settings?.cloud_speech_enabled]);
 
   if (!isLoggedIn) {
     return <Auth />;

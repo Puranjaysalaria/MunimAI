@@ -738,7 +738,6 @@ export class SpeechSynthesizer {
             authToken = '';
           }
           if (!authToken) {
-            this.ttsCooldownUntilMs = Date.now() + 5 * 60_000;
             return { audioBase64: '', mimeType: '', latencyMs: 0, fallbackReason: 'http_401' };
           }
         }
