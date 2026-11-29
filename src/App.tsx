@@ -846,6 +846,7 @@ export const AppContent: React.FC = () => {
         shopName={shop.name}
         existingPin={shop.pin_hash}
         language={language}
+        onNavigateTab={(tab) => setActiveTab(tab)}
         onSavePin={(pin) => setShopPin(pin)}
         onComplete={() => {
           if (shop.id) {

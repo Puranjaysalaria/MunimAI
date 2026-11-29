@@ -107,12 +107,21 @@ export const ProofRecorderModal: React.FC<ProofRecorderModalProps> = ({
           ? `${amtText} ਲਈ ਗਾਹਕ ਦੀ ਆਵਾਜ਼ ਸਹਿਮਤੀ। ਗਾਹਕ ਤੋਂ ਪੁਸ਼ਟੀ ਲਵੋ ਅਤੇ ਰਿਕਾਰਡ ਬੋਲੋ ਜਾਂ ਦਬਾਓ।`
           : `${amtText} के लिए ग्राहक की आवाज़ सहमति। ग्राहक से पुष्टि करवाएं और रिकॉर्ड बोलें या दबाएं।`;
       speechSynthesizer.speak(readyMsg, language).then(startStt);
+    } else if (state === 'review') {
+      const reviewMsg =
+        language === 'en'
+          ? 'Recording complete. Should I save this voice proof? Say Yes or Save, or say Retry.'
+          : language === 'pa'
+          ? 'ਰਿਕਾਰਡਿੰਗ ਪੂਰੀ ਹੋ ਗਈ ਹੈ। ਕੀ ਮੈਂ ਇਹ ਸਬੂਤ ਸੇਵ ਕਰ ਦਿਆਂ? ਹਾਂ ਜਾਂ ਸੇਵ ਕਹੋ, ਜਾਂ ਦੁਬਾਰਾ ਕਹੋ।'
+          : 'रिकॉर्डिंग पूरी हो गई है। क्या मैं यह वॉइस प्रूफ़ सेव कर दूँ? हाँ या सेव बोलें, या दोबारा कहें।';
+      speechSynthesizer.speak(reviewMsg, language).then(startStt);
     } else {
       startStt();
     }
 
     return () => {
       cancelled = true;
+      speechSynthesizer.stop();
       if (sttRef.current) {
         try { sttRef.current.stopListening(); } catch {}
         sttRef.current = null;
@@ -147,6 +156,11 @@ export const ProofRecorderModal: React.FC<ProofRecorderModalProps> = ({
 
   const start5SecondRecording = async () => {
     try {
+      speechSynthesizer.stop();
+      if (sttRef.current) {
+        try { sttRef.current.stopListening(); } catch {}
+        sttRef.current = null;
+      }
       triggerHaptic('start');
       playAudioCue('start');
 
