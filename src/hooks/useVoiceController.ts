@@ -1191,10 +1191,61 @@ export function useVoiceController({
           ) || null;
         }
 
+        // Check stock availability (> 0 and enough quantity left) before confirming sale/credit
+        const stockItem =
+          result.matchedItem ||
+          (result.item
+            ? items.find(
+                (i) =>
+                  i.name.toLowerCase() === result.item!.toLowerCase() ||
+                  i.synonyms.some((s) => s.toLowerCase() === result.item!.toLowerCase())
+              ) || null
+            : null);
+        const requestedQty = result.quantity || 1;
+        if (stockItem && (result.intent === 'sale' || result.intent === 'credit')) {
+          const availableQty = Number(stockItem.current_stock);
+          const itemLabel = formatItemName(stockItem.name, language);
+          const unitLabel = formatUnit(stockItem.unit, language);
+          if (availableQty <= 0) {
+            const outMsg =
+              language === 'en'
+                ? `${itemLabel} is out of stock (0 ${unitLabel} left). Please restock before selling.`
+                : language === 'pa'
+                ? `${itemLabel} ਦਾ ਸਟਾਕ ਖ਼ਤਮ ਹੈ (0 ${unitLabel} ਬਚਿਆ)। ਵੇਚਣ ਤੋਂ ਪਹਿਲਾਂ ਸਟਾਕ ਜੋੜੋ।`
+                : `${itemLabel} का स्टॉक खत्म है (0 ${unitLabel} बचा है)। बेचने से पहले स्टॉक जोड़ें।`;
+            triggerHaptic('error');
+            setVoiceState('error');
+            setErrorMessage(outMsg);
+            speechSynthesizer.speak(outMsg, language);
+            setTimeout(() => {
+              setErrorMessage((cur) => (cur === outMsg ? null : cur));
+              setVoiceState((cur) => (cur === 'error' ? 'idle' : cur));
+            }, 4500);
+            return;
+          }
+          if (requestedQty > availableQty) {
+            const lowMsg =
+              language === 'en'
+                ? `Only ${availableQty} ${unitLabel} of ${itemLabel} left in stock, cannot sell ${requestedQty} ${unitLabel}.`
+                : language === 'pa'
+                ? `${itemLabel} ਸਿਰਫ਼ ${availableQty} ${unitLabel} ਬਚਿਆ ਹੈ, ${requestedQty} ${unitLabel} ਨਹੀਂ ਵੇਚ ਸਕਦੇ।`
+                : `${itemLabel} केवल ${availableQty} ${unitLabel} बचा है, ${requestedQty} ${unitLabel} नहीं दे सकते।`;
+            triggerHaptic('warning');
+            setVoiceState('error');
+            setErrorMessage(lowMsg);
+            speechSynthesizer.speak(lowMsg, language);
+            setTimeout(() => {
+              setErrorMessage((cur) => (cur === lowMsg ? null : cur));
+              setVoiceState((cur) => (cur === 'error' ? 'idle' : cur));
+            }, 4500);
+            return;
+          }
+        }
+
         // Calculate sale amount if item known but amount omitted
         let finalAmount = result.amount || 0;
-        if (finalAmount === 0 && result.matchedItem) {
-          finalAmount = (result.quantity || 1) * result.matchedItem.selling_price;
+        if (finalAmount === 0 && stockItem) {
+          finalAmount = requestedQty * stockItem.selling_price;
         }
 
         setPendingConfirmation({
@@ -1202,8 +1253,8 @@ export function useVoiceController({
           customer: resolvedCustomer,
           customerName: resolvedCustomer ? resolvedCustomer.name : result.customer,
           amount: finalAmount,
-          item: result.matchedItem,
-          itemName: result.matchedItem?.name || result.item,
+          item: stockItem,
+          itemName: stockItem?.name || result.item,
           quantity: result.quantity,
           unit: result.unit,
           rawText: text,

@@ -772,23 +772,44 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
   };
 
-  // Update stock
+  // Update stock (local state + Supabase persistence when online & logged in)
   const updateItemStock = (itemNameOrId: string, quantitySold: number) => {
+    const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+    const targetLower = itemNameOrId.trim().toLowerCase();
+    const updatesToSync: Array<{ id: string; current_stock: number; days_stock_left: number }> = [];
+
     setItems((prev) =>
       prev.map((item) => {
         if (
           item.id === itemNameOrId ||
-          item.name.toLowerCase() === itemNameOrId.toLowerCase() ||
-          item.synonyms.some((s) => s.toLowerCase() === itemNameOrId.toLowerCase())
+          item.name.toLowerCase() === targetLower ||
+          item.synonyms.some((s) => s.toLowerCase() === targetLower)
         ) {
           const newStock = Math.max(0, Number(item.current_stock) - quantitySold);
           const dailyAvg = item.daily_avg_sales || 5;
           const daysLeft = Number((newStock / dailyAvg).toFixed(1));
+          updatesToSync.push({ id: item.id, current_stock: newStock, days_stock_left: daysLeft });
           return { ...item, current_stock: newStock, days_stock_left: daysLeft };
         }
         return item;
       })
     );
+
+    if (isSupabaseConfigured() && !isOffline && shop.id !== DEMO_SHOP_ID && updatesToSync.length > 0) {
+      for (const u of updatesToSync) {
+        supabase
+          .from('items')
+          .update({
+            current_stock: u.current_stock,
+            days_stock_left: u.days_stock_left,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', u.id)
+          .then(({ error }) => {
+            if (error) console.warn('Item stock sync deferred:', error.message);
+          });
+      }
+    }
   };
 
   // Update item price (selling or cost price) with PriceHistory & AuditLog
@@ -1260,11 +1281,11 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updateCustomerBalance(newTx.customer_id, -newTx.amount);
     }
 
-    // 2. Reduce stock if items sold
-    if (newTx.items && newTx.items.length > 0) {
+    // 2. Reduce stock if items sold or given on credit
+    if ((newTx.type === 'sale' || newTx.type === 'credit') && newTx.items && newTx.items.length > 0) {
       newTx.items.forEach((it) => {
         if (it.quantity > 0) {
-          updateItemStock(it.name, it.quantity);
+          updateItemStock(it.item_id || it.name, it.quantity);
         }
       });
     }

@@ -241,22 +241,41 @@ export function computeDailySummary(transactions: Transaction[], items?: Item[])
       continue;
     }
     if (hasItems && items && items.length > 0) {
-      let txCost = 0;
-      let matchedAnyCost = false;
+      let txKnownCost = 0;
+      let txKnownRevenue = 0;
+      let txUnknownRevenue = 0;
+      let allMatched = true;
+
       for (const line of tx.items!) {
+        const qty = line.quantity || 1;
+        const lineName = (line.name || '').trim().toLowerCase();
         const matched = items.find(
           (it) =>
-            it.id === line.item_id ||
-            it.name.toLowerCase() === (line.name || '').toLowerCase() ||
-            it.synonyms.some((s) => s.toLowerCase() === (line.name || '').toLowerCase())
+            (line.item_id && it.id === line.item_id) ||
+            it.name.toLowerCase() === lineName ||
+            it.synonyms.some((s) => s.toLowerCase() === lineName)
         );
+        const lineRev =
+          typeof line.price === 'number' && line.price > 0
+            ? line.price
+            : tx.items!.length === 1
+            ? Number(tx.amount)
+            : (matched?.selling_price || 0) * qty;
+
         if (matched && matched.cost_price > 0) {
-          txCost += matched.cost_price * (line.quantity || 1);
-          matchedAnyCost = true;
+          txKnownCost += matched.cost_price * qty;
+          txKnownRevenue += lineRev;
+        } else {
+          allMatched = false;
+          txUnknownRevenue += lineRev;
         }
       }
-      if (matchedAnyCost) {
-        grossMargin += Math.max(0, Number(tx.amount) - txCost);
+
+      if (txKnownRevenue > 0 || txKnownCost > 0) {
+        const baseRev = allMatched ? Number(tx.amount) : txKnownRevenue;
+        const knownMargin = Math.max(0, baseRev - txKnownCost);
+        const unknownMargin = txUnknownRevenue > 0 ? txUnknownRevenue * 0.15 : 0;
+        grossMargin += knownMargin + unknownMargin;
         continue;
       }
     }
