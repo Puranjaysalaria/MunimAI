@@ -268,6 +268,10 @@ export class GnaniSttProvider implements STTProvider {
             authToken = '';
           }
 
+          if (!authToken && typeof import.meta !== 'undefined' && import.meta.env?.MODE !== 'test') {
+            return this.fallbackToBrowser(options, callbacks, 'http_401');
+          }
+
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), timeoutMs);
           const t0 = Date.now();

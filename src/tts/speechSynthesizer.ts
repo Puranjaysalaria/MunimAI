@@ -728,6 +728,9 @@ export class SpeechSynthesizer {
         } catch {
           authToken = '';
         }
+        if (!authToken && typeof import.meta !== 'undefined' && import.meta.env?.MODE !== 'test') {
+          return { audioBase64: '', mimeType: '', latencyMs: 0, fallbackReason: 'http_401' };
+        }
         if (options?.epoch !== undefined && options.epoch !== this.speechEpoch) {
           return null;
         }
