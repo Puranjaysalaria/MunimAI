@@ -1,0 +1,12 @@
+services:
+  munim-ai:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+    container_name: munim-ai
+    ports:
+      - "3000:80"
+    restart: unless-stopped

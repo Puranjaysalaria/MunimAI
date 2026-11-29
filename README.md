@@ -92,7 +92,19 @@ Color carries strict semantic meaning to prevent mistakes in bright shop glare:
 
 ---
 
-## 🚀 Quick Start (Local Development)
+## 🚀 Quick Start (One-Command Docker)
+
+Run the entire app in one command (works out of the box with Demo Mode, or reads `.env` if provided):
+
+```bash
+docker compose up --build
+```
+
+Then open [http://localhost:3000](http://localhost:3000).
+
+---
+
+## 💻 Local Development
 
 ### 1. Clone & Install
 ```bash
