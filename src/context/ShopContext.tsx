@@ -667,6 +667,15 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const setShopPin = (pin: string) => {
     setShop((prev) => ({ ...prev, pin_hash: pin }));
+    if (isSupabaseConfigured() && navigator.onLine && shop.id && shop.id !== DEMO_SHOP_ID) {
+      supabase
+        .from('shops')
+        .update({ pin_hash: pin || null })
+        .eq('id', shop.id)
+        .then(({ error }) => {
+          if (error) console.warn('PIN sync skipped:', error.message);
+        });
+    }
   };
 
   const lockApp = () => {
@@ -1109,9 +1118,10 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const addTransaction = (txData: Omit<Transaction, 'id' | 'shop_id' | 'created_at'>): Transaction => {
     const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
 
+    const txUuid = crypto.randomUUID();
     const newTx: Transaction = {
       ...txData,
-      id: `tx-${Date.now()}`,
+      id: txUuid,
       shop_id: shop.id,
       created_at: new Date().toISOString(),
       synced: !isOffline,
@@ -1126,7 +1136,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // Save to Supabase Cloud if configured & online
     if (isSupabaseConfigured() && !isOffline) {
-      const dbTxId = newTx.id.startsWith('tx-') ? undefined : newTx.id;
+      const dbTxId = txUuid;
       const cust = newTx.customer_id ? customers.find((c) => c.id === newTx.customer_id) : undefined;
       const change =
         newTx.type === 'credit' ? newTx.amount : newTx.type === 'payment' ? -newTx.amount : 0;

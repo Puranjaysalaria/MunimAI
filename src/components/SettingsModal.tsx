@@ -10,10 +10,11 @@ interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenPrivacy?: () => void;
+  onOpenTour?: () => void;
   onOpenReminderSettings?: () => void;
 }
 
-export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onOpenPrivacy, onOpenReminderSettings }) => {
+export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onOpenPrivacy, onOpenTour, onOpenReminderSettings }) => {
   const { shop, user, updateShopSettings, setShopPin, setUserRole, logout } = useShop();
   const { language, setLanguage, availableLanguages, t } = useI18n();
 
@@ -357,6 +358,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
           </div>
 
           {/* Privacy Note */}
+          {onOpenTour && (
+            <button
+              type="button"
+              onClick={onOpenTour}
+              className="w-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl p-3 text-xs font-bold text-emerald-900 flex items-center justify-between transition-all"
+            >
+              <span>{language === 'en' ? 'View Product Tour & Lock Setup' : 'ऐप टूर और PIN लॉक देखें'}</span>
+              <ChevronRight className="w-4 h-4 text-emerald-700" />
+            </button>
+          )}
           <div
             onClick={onOpenPrivacy}
             className="bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-xl p-3 text-xs text-app-muted flex items-start space-x-2 cursor-pointer active:scale-[0.98] transition-all"

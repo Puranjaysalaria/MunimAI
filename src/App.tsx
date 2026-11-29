@@ -10,6 +10,7 @@ import { Today } from './pages/Today';
 import { Auth } from './pages/Auth';
 import { PinLock } from './pages/PinLock';
 import { SettingsModal } from './components/SettingsModal';
+import { OnboardingTourModal } from './components/Onboarding/OnboardingTourModal';
 import { ConfirmationCard } from './components/ConfirmationCard/ConfirmationCard';
 import { DisambiguationModal } from './components/DisambiguationModal/DisambiguationModal';
 import { EntryDisambiguationModal } from './components/DisambiguationModal/EntryDisambiguationModal';
@@ -60,6 +61,7 @@ export const AppContent: React.FC = () => {
     syncOfflineData,
     updateCustomer,
     updateShopSettings,
+    setShopPin,
     updateItemPrice,
     undoLastPriceChange,
     syncConflicts,
@@ -88,6 +90,7 @@ export const AppContent: React.FC = () => {
 
   // Bill Scan & Voice Price Navigation States
   const [isBillScanOpen, setIsBillScanOpen] = useState(false);
+  const [showOnboardingTour, setShowOnboardingTour] = useState(false);
   const [highlightedStockItemId, setHighlightedStockItemId] = useState<string | null>(null);
   const [selectedStockItem, setSelectedStockItem] = useState<Item | null>(null);
   const [priceChangeInfo, setPriceChangeInfo] = useState<LastPriceChange | null>(null);
@@ -342,6 +345,15 @@ export const AppContent: React.FC = () => {
     voice.processInput,
     voice.startListening,
   ]);
+
+  useEffect(() => {
+    if (isLoggedIn && !isLocked && shop.id) {
+      const tourKey = `munim_ai_tour_seen_${shop.id}`;
+      if (!localStorage.getItem(tourKey)) {
+        setShowOnboardingTour(true);
+      }
+    }
+  }, [isLoggedIn, isLocked, shop.id]);
 
   useEffect(() => {
     if (isLoggedIn && !isLocked && shop.settings?.cloud_speech_enabled !== false) {
@@ -818,9 +830,28 @@ export const AppContent: React.FC = () => {
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         onOpenPrivacy={() => setIsPrivacyOpen(true)}
+        onOpenTour={() => {
+          setIsSettingsOpen(false);
+          setShowOnboardingTour(true);
+        }}
         onOpenReminderSettings={() => {
           setIsSettingsOpen(false);
           setIsReminderSettingsOpen(true);
+        }}
+      />
+
+      {/* First-Time Onboarding Tour & Optional PIN Lock */}
+      <OnboardingTourModal
+        isOpen={showOnboardingTour}
+        shopName={shop.name}
+        existingPin={shop.pin_hash}
+        language={language}
+        onSavePin={(pin) => setShopPin(pin)}
+        onComplete={() => {
+          if (shop.id) {
+            localStorage.setItem(`munim_ai_tour_seen_${shop.id}`, 'true');
+          }
+          setShowOnboardingTour(false);
         }}
       />
 
