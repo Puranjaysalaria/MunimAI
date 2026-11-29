@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 export const Auth: React.FC = () => {
-  const { loginWithSupabase, signUpWithSupabase } = useShop();
+  const { loginWithSupabase, signUpWithSupabase, loginDemo } = useShop();
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
@@ -69,6 +69,13 @@ export const Auth: React.FC = () => {
     if (!res.success) {
       setError(res.error || 'Could not create account. Please try again.');
     }
+  };
+
+  const handleDemoLogin = async () => {
+    setLoading(true);
+    setError(null);
+    await loginDemo();
+    setLoading(false);
   };
 
   return (
@@ -343,9 +350,21 @@ export const Auth: React.FC = () => {
             </form>
           )}
 
-          <div className="flex items-center justify-center space-x-1.5 text-[11px] text-slate-500 pt-4 mt-4 border-t border-slate-100">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            <span>100% private cloud ledger • Starts clean with your own data</span>
+          <div className="pt-4 mt-4 border-t border-slate-100 space-y-3">
+            <button
+              type="button"
+              onClick={handleDemoLogin}
+              disabled={loading}
+              className="w-full h-10 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs rounded-xl transition-all active:scale-[0.99] flex items-center justify-center space-x-2 disabled:opacity-60"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+              <span>Open Demo Account (Pre-loaded Data)</span>
+            </button>
+
+            <div className="flex items-center justify-center space-x-1.5 text-[11px] text-slate-500">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>100% private cloud ledger • Demo stays isolated from real accounts</span>
+            </div>
           </div>
         </div>
       </div>

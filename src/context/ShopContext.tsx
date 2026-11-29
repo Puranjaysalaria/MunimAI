@@ -13,7 +13,13 @@ import {
   UserRole,
 } from '../types/schema';
 import { buildAppendOnlyCorrection, TransactionCorrectionPatch } from '../lib/correctionService';
-import { DEMO_SHOP_ID } from '../data/mockData';
+import {
+  DEMO_SHOP_ID,
+  INITIAL_CUSTOMERS,
+  INITIAL_ITEMS,
+  INITIAL_SUPPLIERS,
+  generate14DaysTransactions,
+} from '../data/mockData';
 import {
   queueTransactionOffline,
   queueCorrectionOffline,
@@ -620,10 +626,40 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const loginDemo = async () => {
-    // Demo data seeding is disabled; authenticate with real Supabase if configured
-    if (isSupabaseConfigured() && navigator.onLine) {
-      await loginWithSupabase('shopkeeper@munimai.com', 'MunimStore123!');
-    }
+    // Isolated local-only demo sandbox (never mixed with real Supabase login data)
+    const demoShop: Shop = {
+      id: DEMO_SHOP_ID,
+      name: 'Sharma Kirana Store (Demo)',
+      owner_phone: '+919876543210',
+      upi_id: 'sharmakirana@okaxis',
+      pin_hash: '',
+      settings: {
+        wake_word_enabled: true,
+        cloud_speech_enabled: true,
+      },
+    };
+    const demoUser: User = {
+      id: '00000000-0000-0000-0000-000000000002',
+      shop_id: DEMO_SHOP_ID,
+      phone: '+919876543210',
+      name: 'Madan Lal Sharma',
+      role: 'owner',
+    };
+    const demoTxs = generate14DaysTransactions();
+    setShop(demoShop);
+    setUser(demoUser);
+    setCustomers(INITIAL_CUSTOMERS);
+    setItems(INITIAL_ITEMS);
+    setSuppliers(INITIAL_SUPPLIERS);
+    setTransactions(demoTxs);
+    setAuditLogs([]);
+    setPriceHistory([]);
+    setLastTransaction(null);
+    setIsLoggedIn(true);
+    setIsLocked(false);
+    localStorage.setItem(`${STORAGE_KEY_PREFIX}auth_active`, 'true');
+    localStorage.setItem(`${STORAGE_KEY_PREFIX}shop`, JSON.stringify(demoShop));
+    localStorage.setItem(`${STORAGE_KEY_PREFIX}user`, JSON.stringify(demoUser));
   };
 
   const logout = async () => {

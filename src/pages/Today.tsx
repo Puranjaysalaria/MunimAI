@@ -17,40 +17,33 @@ import {
 import { triggerHaptic, playAudioCue } from '../lib/sound';
 import { CustomerAvatar } from '../components/CustomerAvatar';
 import { getLocalizedCustomerName, getLocalizedTransactionDesc } from '../lib/nameTranslation';
+import { computeDailySummary } from '../lib/stockAnalytics';
+import { getEffectiveTransactions } from '../lib/correctionService';
 
 interface TodayProps {
   onSpeakSummary: () => void;
 }
 
 export const Today: React.FC<TodayProps> = ({ onSpeakSummary }) => {
-  const { transactions, customers, user } = useShop();
+  const { transactions, items, customers, user } = useShop();
   const { t, language } = useI18n();
   const isOwner = user?.role !== 'staff';
 
-  // Filter today's transactions
+  // Filter today's effective transactions
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
-  const todayTxs = transactions.filter((t) => new Date(t.created_at) >= todayStart);
+  const todayTxs = getEffectiveTransactions(transactions).filter(
+    (t) => new Date(t.created_at).getTime() >= todayStart.getTime()
+  );
 
-  // Financial aggregations
-  const totalSales = todayTxs
-    .filter((t) => t.type === 'sale')
-    .reduce((sum, t) => sum + Number(t.amount), 0);
-
-  const creditGiven = todayTxs
-    .filter((t) => t.type === 'credit')
-    .reduce((sum, t) => sum + Number(t.amount), 0);
-
-  const cashCollected = todayTxs
-    .filter((t) => t.type === 'payment')
-    .reduce((sum, t) => sum + Number(t.amount), 0);
-
-  const expenses = todayTxs
-    .filter((t) => t.type === 'expense')
-    .reduce((sum, t) => sum + Number(t.amount), 0);
-
-  // Estimated gross profit: ~15% average margin on Kirana groceries
-  const estimatedProfit = Math.round((totalSales + creditGiven) * 0.15 - expenses);
+  // Use shared computeDailySummary so Today view and DailySummaryModal always match 100%
+  const {
+    totalSales,
+    creditGiven,
+    cashCollected,
+    expenses,
+    estimatedProfit,
+  } = computeDailySummary(transactions, items);
 
   const totalInflow = totalSales + cashCollected;
   const cashRatio = totalInflow + creditGiven > 0
