@@ -739,21 +739,31 @@ export class SpeechSynthesizer {
         if (!options?.isPrewarm) {
           this.activeFetchController = controller;
         }
+        const timeoutId = !options?.isPrewarm
+          ? setTimeout(() => {
+              controller.abort();
+            }, 2200)
+          : null;
 
-        const res = await this.enqueueTtsFetch(() => {
-          if (options?.epoch !== undefined && options.epoch !== this.speechEpoch) {
-            return Promise.resolve(null);
-          }
-          return fetch(endpoint, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-            },
-            body: JSON.stringify(cacheParams),
-            signal: controller.signal,
+        let res: Response | null = null;
+        try {
+          res = await this.enqueueTtsFetch(() => {
+            if (options?.epoch !== undefined && options.epoch !== this.speechEpoch) {
+              return Promise.resolve(null);
+            }
+            return fetch(endpoint, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+              },
+              body: JSON.stringify(cacheParams),
+              signal: controller.signal,
+            });
           });
-        });
+        } finally {
+          if (timeoutId !== null) clearTimeout(timeoutId);
+        }
 
         if (this.activeFetchController === controller) {
           this.activeFetchController = null;

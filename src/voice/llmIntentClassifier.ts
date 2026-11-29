@@ -192,7 +192,7 @@ export class MockIntentClassifier implements IntentClassifierProvider {
 
     // 11. Top debtors / Who owes me
     if (
-      /\b(debtor|debtors|owes|owe\s*me|most\s*due|biggest\s*udhaar|pending\s*dues|kis\s*par\s*udhaar|zyada\s*baaki)\b/i.test(
+      /\b(debtor|debtors|owes|owe\s*me|most\s*due|biggest\s*udhaar|pending\s*dues|kis\s*par\s*udhaar|zyada\s*baaki|kisne\s*paise\s*dene|kaun\s*baaki)\b/i.test(
         lower
       )
     ) {
@@ -200,7 +200,11 @@ export class MockIntentClassifier implements IntentClassifierProvider {
     }
 
     // 12. Ledger / Khata / Customer balance vs Open Ledger
-    if (/\b(ledger|khata|account|passbook|statement|hisab\s*kitab)\b/i.test(lower)) {
+    if (
+      /\b(ledger|khata|account|passbook|statement|hisab\s*kitab|kitna\s*baaki|how\s*much\s+(?:does|is)\s+\w+\s+owe|balance\s+check|pending\s+for)\b/i.test(
+        lower
+      )
+    ) {
       if (/\b(open|all|view\s*all|go\s*to|tab|page)\b/i.test(lower) && !/\b(for|of|ka|ki|ke)\b/i.test(lower)) {
         return { intent: 'open_ledger', confidence: 0.88, reasoning: 'Semantic open ledger view' };
       }
@@ -208,14 +212,14 @@ export class MockIntentClassifier implements IntentClassifierProvider {
     }
 
     // 13. Recent transactions
-    if (/\b(transaction|transactions|hisab|len\s*den|entries|activity|history)\b/i.test(lower)) {
+    if (/\b(transaction|transactions|hisab|len\s*den|entries|activity|history|aaj\s*ke\s*saude)\b/i.test(lower)) {
       const count = amount || 5;
       return { intent: 'recent_transactions', count, confidence: 0.87, reasoning: 'Semantic transaction history' };
     }
 
     // 14. Daily summary / earnings / today's business
     if (
-      /\b(earn|earned|profit|kamai|kamayi|revenue|business|sales\s*today|how\s*much\s*today|how\s*did\s*we\s*do|summary|daily\s*report|bikri)\b/i.test(
+      /\b(earn|earned|profit|kamai|kamayi|revenue|business|sales\s*today|how\s*much\s*today|how\s*did\s*(?:we|the\s*shop)\s*do|summary|daily\s*report|bikri|aaj\s*kitna\s*hua|aaj\s*ka\s*hisab)\b/i.test(
         lower
       )
     ) {
@@ -229,7 +233,7 @@ export class MockIntentClassifier implements IntentClassifierProvider {
 
     // 16. Shop expenses (rent, electricity, salary, supplies spent)
     if (
-      /\b(spent|spend|expense|expenses|kharcha|kharch|rent|kiraya|electricity|bijli|salary|pagar|transport|bhada|maintenance|bill\s*paid)\b/i.test(
+      /\b(spent|spend|expense|expenses|kharcha|kharch|rent|kiraya|electricity|bijli|salary|pagar|transport|bhada|maintenance|bill\s*paid|chai\s*pani)\b/i.test(
         lower
       )
     ) {
@@ -243,7 +247,7 @@ export class MockIntentClassifier implements IntentClassifierProvider {
 
     // 17. Customer payment received / settled
     if (
-      /\b(jama|paid\s*(?:back|me|off)?|settled|cleared|received|got\s*money|returned|handed\s*me|de\s*gaya|de\s*diya|vasool|aaye|wapas\s*kiye|mil\s*gaye)\b/i.test(
+      /\b(jama|paid\s*(?:back|me|off)?|settled|cleared|received|got\s*money|got\s*\d+|gave\s*(?:me\s*)?\d+|returned|handed\s*me|de\s*gaya|de\s*diya|de\s*diye|vasool|aaye|wapas\s*(?:kiye|diye)|mil\s*gaye)\b/i.test(
         lower
       )
     ) {
@@ -257,7 +261,9 @@ export class MockIntentClassifier implements IntentClassifierProvider {
 
     // 18. Credit / Udhaar transaction
     if (
-      /\b(udhaar|udhar|credit|on\s*tab|put\s*on\s*account|pay\s*later|likh\s*do|baaki|baki|khata\s*mein)\b/i.test(lower)
+      /\b(udhaar|udhar|credit|on\s*tab|put\s*on\s*account|pay\s*later|baad\s*mein\s*dega|likh\s*do|note\s+(?:down\s+)?\d*|baaki|baki|khata\s*mein|took\s+\d+)\b/i.test(
+        lower
+      )
     ) {
       return {
         intent: 'credit',
@@ -270,7 +276,7 @@ export class MockIntentClassifier implements IntentClassifierProvider {
     }
 
     // 19. Cash Sale transaction
-    if (/\b(sold|sale|cash\s*sale|bought\s*from\s*me|becha|bechi|nagad|cash\s*mein)\b/i.test(lower)) {
+    if (/\b(sold|sale|cash\s*sale|bought\s*from\s*me|becha|bechi|nagad|cash\s*mein|cash\s*aaya|cash\s*mila)\b/i.test(lower)) {
       return {
         intent: 'sale',
         amount,

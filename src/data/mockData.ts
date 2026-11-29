@@ -298,15 +298,41 @@ export const INITIAL_SUPPLIERS: Supplier[] = [
 export function generate14DaysTransactions(): Transaction[] {
   const txs: Transaction[] = [];
   const now = Date.now();
+  const todayStartDate = new Date(now);
+  todayStartDate.setHours(0, 0, 0, 0);
+  const todayStart = todayStartDate.getTime();
+  const elapsedToday = Math.max(0, now - todayStart);
+  const todayIso = (maxAgoMs: number, fallbackRatio: number) =>
+    new Date(
+      Math.max(todayStart, now - Math.min(maxAgoMs, Math.floor(elapsedToday * fallbackRatio)))
+    ).toISOString();
 
-  // Ramesh Sharma recent Udhaar with voice proof
+  // Today's Cash Sale (with items so Today's Business & Profit match immediately)
+  txs.push({
+    id: 'tx-today-cash-sale-morning',
+    shop_id: DEMO_SHOP_ID,
+    type: 'sale',
+    amount: 640,
+    created_at: todayIso(3 * 3600000, 0.55),
+    confirmed_by_voice: true,
+    voice_transcript: '2 packet doodh, 4 kilo chini, 10 maggi cash sale 640',
+    items: [
+      { name: 'doodh', quantity: 2, unit: 'packet', price: 112 },
+      { name: 'chini', quantity: 4, unit: 'kilo', price: 176 },
+      { name: 'maggi', quantity: 10, unit: 'packet', price: 140 },
+      { name: 'parle-g', quantity: 20, unit: 'packet', price: 200 },
+    ],
+    synced: true,
+  });
+
+  // Ramesh Sharma recent Udhaar with voice proof (always today local time)
   txs.push({
     id: 'tx-recent-ramesh-sharma',
     shop_id: DEMO_SHOP_ID,
     type: 'credit',
     amount: 500,
     customer_id: '11111111-0000-0000-0000-000000000001',
-    created_at: new Date(now - 2 * 3600000).toISOString(),
+    created_at: todayIso(2 * 3600000, 0.35),
     confirmed_by_voice: true,
     proof_clip_path: 'proof_ramesh_sharma_500.webm',
     voice_transcript: 'Ramesh Sharma ko 500 ka udhaar, aata aur chini',
@@ -318,16 +344,28 @@ export function generate14DaysTransactions(): Transaction[] {
     synced: true,
   });
 
-  // Recent payment by Ramesh Kumar
+  // Recent payment by Ramesh Kumar (always today local time)
   txs.push({
     id: 'tx-recent-payment-ramesh-kumar',
     shop_id: DEMO_SHOP_ID,
     type: 'payment',
     amount: 500,
     customer_id: '11111111-0000-0000-0000-000000000002',
-    created_at: new Date(now - 5 * 3600000).toISOString(),
+    created_at: todayIso(4 * 3600000, 0.7),
     confirmed_by_voice: true,
     voice_transcript: 'Ramesh Kumar ne 500 diye',
+    synced: true,
+  });
+
+  // Today's Store Expense
+  txs.push({
+    id: 'tx-today-expense-tea',
+    shop_id: DEMO_SHOP_ID,
+    type: 'expense',
+    amount: 120,
+    created_at: todayIso(5 * 3600000, 0.85),
+    confirmed_by_voice: true,
+    voice_transcript: 'dukaan chai aur safai kharch 120',
     synced: true,
   });
 
