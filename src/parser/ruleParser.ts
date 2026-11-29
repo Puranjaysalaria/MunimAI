@@ -789,20 +789,43 @@ export function parseWithRules(
 
   // 7. Sale Intent: "Aaj 5 kilo chini bechi" / "becha" / "vechi" / "bika" / "sold" / "cash sale"
   if (isSalePhrase || (firstItem && qtyInfo.quantity)) {
+    let finalAmount = amount;
+    if (!finalAmount && mentionedItems.length > 0 && context.items && context.items.length > 0) {
+      let total = 0;
+      let matchedAny = false;
+      for (let i = 0; i < mentionedItems.length; i++) {
+        const m = mentionedItems[i];
+        const it = context.items.find(
+          (item) =>
+            item.name.toLowerCase() === m.canonical.toLowerCase() ||
+            item.synonyms?.some((s) => s.toLowerCase() === m.canonical.toLowerCase())
+        );
+        if (it && it.selling_price > 0) {
+          const prevIdx = i === 0 ? 0 : mentionedItems[i - 1].index + mentionedItems[i - 1].canonical.length;
+          const segment = text.substring(prevIdx, m.index);
+          const itemQty = extractQuantityAndUnit(segment).quantity || (i === 0 ? qtyInfo.quantity : null) || 1;
+          total += itemQty * it.selling_price;
+          matchedAny = true;
+        }
+      }
+      if (matchedAny && total > 0) finalAmount = total;
+    }
+
+    const resolvedAmount = finalAmount || (firstItem ? 50 : 0);
     const conf = (amount || (firstItem && qtyInfo.quantity)) ? 0.95 : 0.7;
-    const spokenAmount = amount
+    const spokenAmount = resolvedAmount
       ? detectedLang === 'en'
-        ? `₹${amount}`
+        ? `₹${resolvedAmount}`
         : detectedLang === 'pa'
-        ? `${amount} ਰੁਪਏ`
-        : `${amount} रुपये`
+        ? `${resolvedAmount} ਰੁਪਏ`
+        : `${resolvedAmount} रुपये`
       : '';
     const spokenItem = firstItem ? `${qtyInfo.quantity ? qtyInfo.quantity + ' ' : ''}${qtyInfo.unit || ''} ${firstItem}` : '';
 
     return {
       intent: 'sale',
       customer: null,
-      amount: amount || (firstItem ? 50 : 0),
+      amount: resolvedAmount,
       item: firstItem,
       quantity: qtyInfo.quantity || (firstItem ? 1 : null),
       unit: qtyInfo.unit || 'kilo',
@@ -811,7 +834,7 @@ export function parseWithRules(
       rawText: text,
       spokenReply:
         detectedLang === 'en'
-          ? `${spokenItem} ₹${amount || 50} cash sale. Record it?`.trim()
+          ? `${spokenItem} ₹${resolvedAmount} cash sale. Record it?`.trim()
           : detectedLang === 'pa'
           ? `${spokenItem} ${spokenAmount} ਨਕਦ ਵਿਕਰੀ। ਲਿਖ ਦਿਆਂ?`.trim()
           : `${spokenItem} ${spokenAmount} नकद बिक्री। लिख दूँ?`.trim(),

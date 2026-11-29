@@ -752,7 +752,7 @@ export class SpeechSynthesizer {
         const timeoutId = !options?.isPrewarm
           ? setTimeout(() => {
               controller.abort();
-            }, 4500)
+            }, 6000)
           : null;
 
         let res: Response | null = null;
