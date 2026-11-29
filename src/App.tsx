@@ -10,8 +10,6 @@ import { Today } from './pages/Today';
 import { Auth } from './pages/Auth';
 import { PinLock } from './pages/PinLock';
 import { SettingsModal } from './components/SettingsModal';
-import { CloudSpeechConsentModal } from './components/Voice/CloudSpeechConsentModal';
-import { getLanguageVoiceProfile } from './voice/speechConfig';
 import { ConfirmationCard } from './components/ConfirmationCard/ConfirmationCard';
 import { DisambiguationModal } from './components/DisambiguationModal/DisambiguationModal';
 import { EntryDisambiguationModal } from './components/DisambiguationModal/EntryDisambiguationModal';
@@ -346,12 +344,12 @@ export const AppContent: React.FC = () => {
   ]);
 
   useEffect(() => {
-    if (isLoggedIn && !isLocked && shop.settings?.cloud_speech_consent_at) {
+    if (isLoggedIn && !isLocked && shop.settings?.cloud_speech_enabled !== false) {
       speechSynthesizer.prewarmCommonPhrases(language, {
         cloudSpeechEnabled: shop.settings?.cloud_speech_enabled,
       });
     }
-  }, [isLoggedIn, isLocked, language, shop.settings?.cloud_speech_enabled, shop.settings?.cloud_speech_consent_at]);
+  }, [isLoggedIn, isLocked, language, shop.settings?.cloud_speech_enabled]);
 
   useEffect(() => {
     if (isLoggedIn && !isLocked && activeTab === 'today' && dailySummaryVoiceText) {
@@ -826,42 +824,6 @@ export const AppContent: React.FC = () => {
         }}
       />
 
-      {/* First-time Cloud Speech Consent Notice (Phase 4) */}
-      <CloudSpeechConsentModal
-        isOpen={(() => {
-          const prof = getLanguageVoiceProfile(language);
-          const wantsCloud =
-            prof.sttProvider === 'gnani' ||
-            prof.ttsProvider === 'gnani' ||
-            import.meta.env.VITE_STT_PROVIDER === 'gnani' ||
-            import.meta.env.VITE_STT_PROVIDER === 'server';
-          return (
-            wantsCloud &&
-            shop.settings?.cloud_speech_enabled !== false &&
-            !shop.settings?.cloud_speech_consent_at &&
-            voice.isListening
-          );
-        })()}
-        language={language}
-        onAccept={() =>
-          updateShopSettings({
-            settings: {
-              ...shop.settings,
-              cloud_speech_enabled: true,
-              cloud_speech_consent_at: new Date().toISOString(),
-            },
-          })
-        }
-        onDecline={() =>
-          updateShopSettings({
-            settings: {
-              ...shop.settings,
-              cloud_speech_enabled: false,
-              cloud_speech_consent_at: new Date().toISOString(),
-            },
-          })
-        }
-      />
     </div>
   );
 };

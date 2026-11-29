@@ -260,6 +260,18 @@ export async function routeVoiceIntent(
   const { matchedItem } = resolveCrossScriptItem(trimmed, items);
 
   // 6. Check if query is directly asking for a customer's ledger or transaction
+  if (matchedCustomer && amount && !quantity) {
+    return {
+      intent: 'credit',
+      customer: matchedCustomer.name,
+      matchedCustomer: matchedCustomer,
+      amount,
+      confidence: 0.88,
+      language,
+      rawText: trimmed,
+    };
+  }
+
   if (matchedCustomer && !amount && !quantity) {
     return {
       intent: 'show_customer_ledger',

@@ -95,6 +95,26 @@ export class MockIntentClassifier implements IntentClassifierProvider {
       return { intent: 'open_stock', confidence: 0.88, reasoning: 'Semantic open stock view' };
     }
 
+    // 4b. Customer balance / last record / debtors inquiries
+    if (
+      /\b(who\s+owes|pending\s+(?:payments?|dues?|credit)|debtors|kitna\s+udhaar\s+baki|total\s+udhaar)\b/i.test(lower)
+    ) {
+      return { intent: 'top_debtors', confidence: 0.9, reasoning: 'Semantic debtors inquiry' };
+    }
+    if (
+      /\b(last\s*(?:record|entry|transaction|hisab)|aakhri\s*(?:hisab|entry)|what\s+did\s+.+\s+(?:buy|pay|take)|how\s+much\s+does\s+.+\s+owe)\b/i.test(
+        lower
+      )
+    ) {
+      return { intent: 'last_customer_record', confidence: 0.88, reasoning: 'Semantic last customer record' };
+    }
+    if (
+      /\b(list|show|what(?:'s|s|\s+is|\s+are))\b/i.test(lower) &&
+      /\b(products?|items?|goods|shop|saman|inventory)\b/i.test(lower)
+    ) {
+      return { intent: 'open_stock', confidence: 0.87, reasoning: 'Semantic list shop products' };
+    }
+
     // 5. Bill / Receipt / Invoice Scan
     if (
       /\b(scan|photo|picture|camera|snap|upload|read|khicho|padho)\b/i.test(lower) &&

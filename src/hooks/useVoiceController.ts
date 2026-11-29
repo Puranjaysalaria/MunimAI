@@ -1197,9 +1197,7 @@ export function useVoiceController({
     setVoiceState('listening');
     setIsListening(true);
 
-    const cloudSpeechAllowed =
-      shopSettings?.cloud_speech_enabled !== false &&
-      Boolean(shopSettings?.cloud_speech_consent_at);
+    const cloudSpeechAllowed = shopSettings?.cloud_speech_enabled !== false;
     const provider = createSTTProvider(undefined, {
       language,
       cloudSpeechEnabled: cloudSpeechAllowed,
@@ -1435,6 +1433,11 @@ export function useVoiceController({
       voice_transcript: pending.rawText,
     });
 
+    setPendingConfirmation(null);
+    setDisambiguationCustomers([]);
+    disambiguationCustomersRef.current = [];
+    setVoiceState('success');
+
     const successVoice =
       language === 'en'
         ? `Transaction of ₹${pending.amount} recorded.`
@@ -1444,13 +1447,10 @@ export function useVoiceController({
 
     speechSynthesizer.speak(successVoice, language);
 
-    setPendingConfirmation(null);
-    setDisambiguationCustomers([]);
-    setVoiceState('success');
     setTimeout(() => {
       setVoiceState('idle');
       setLiveTranscript('');
-    }, 1200);
+    }, 800);
   }, [onSaveTransaction, onApplyTransactionCorrection, language, t, onUpdateItemPrice, onPriceActionConfirmed]);
 
   // Cancel pending confirmation
@@ -1544,9 +1544,7 @@ export function useVoiceController({
     setIsListening(true);
     setVoiceState('listening');
 
-    const cloudSpeechAllowed =
-      shopSettings?.cloud_speech_enabled !== false &&
-      Boolean(shopSettings?.cloud_speech_consent_at);
+    const cloudSpeechAllowed = shopSettings?.cloud_speech_enabled !== false;
     const provider = createSTTProvider(undefined, {
       language,
       cloudSpeechEnabled: cloudSpeechAllowed,

@@ -839,7 +839,7 @@ export class SpeechSynthesizer {
     const code = (lang || 'hi').slice(0, 2);
     const phrases =
       code === 'en'
-        ? ['Cancelled.', 'Yes, what should I record?', 'Transaction recorded.']
+        ? ['Cancelled.', 'Yes, what should I record?', 'Transaction recorded.', 'Opening stock.', 'Opening ledger.']
         : code === 'pa'
         ? ['ਰੱਦ ਕਰ ਦਿੱਤਾ ਗਿਆ।', 'ਹਾਂ ਜੀ, ਕੀ ਲਿਖਣਾ ਹੈ?']
         : ['रद्द कर दिया गया।', 'हाँ, बताइए क्या लिखना है?'];
