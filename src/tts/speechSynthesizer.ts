@@ -729,6 +729,7 @@ export class SpeechSynthesizer {
           authToken = '';
         }
         if (!authToken && typeof import.meta !== 'undefined' && import.meta.env?.MODE !== 'test') {
+          this.ttsCooldownUntilMs = Date.now() + 5 * 60_000;
           return { audioBase64: '', mimeType: '', latencyMs: 0, fallbackReason: 'http_401' };
         }
         if (options?.epoch !== undefined && options.epoch !== this.speechEpoch) {
@@ -742,7 +743,7 @@ export class SpeechSynthesizer {
         const timeoutId = !options?.isPrewarm
           ? setTimeout(() => {
               controller.abort();
-            }, 2200)
+            }, 4500)
           : null;
 
         let res: Response | null = null;
@@ -797,6 +798,9 @@ export class SpeechSynthesizer {
 
         if (res.status === 429) {
           this.ttsCooldownUntilMs = Date.now() + 15_000;
+        } else if (res.status === 401 || res.status === 402 || res.status >= 500) {
+          // Keep voice consistent on Device TTS instead of flipping between Gnani and Browser
+          this.ttsCooldownUntilMs = Date.now() + 5 * 60_000;
         }
         const reason: FallbackReason =
           res.status === 401

@@ -33,7 +33,7 @@ interface UseVoiceControllerProps {
   onNavigateTab: (tab: 'home' | 'ledger' | 'stock' | 'today') => void;
   onOpenSupplierOrders?: (supplierId?: string) => void;
   onOpenDailySummary?: () => void;
-  onOpenRecovery?: (threshold: number) => void;
+  onOpenRecovery?: (threshold: number, focusCustomerId?: string) => void;
   onOpenReminderSettings?: () => void;
   onOpenBillScan?: () => void;
   onUpdateItemPrice?: (itemNameOrId: string, updates: { selling_price?: number; cost_price?: number }) => { success: boolean; previousItem?: Item; updatedItem?: Item };
@@ -516,17 +516,73 @@ export function useVoiceController({
 
         if (result.intent === 'recovery') {
           setVoiceState('success');
+          const targetCustomer =
+            result.matchedCustomer ||
+            (result.customer
+              ? customers.find((c) =>
+                  c.name.toLowerCase().includes(result.customer!.toLowerCase()) ||
+                  result.customer!.toLowerCase().includes(c.name.toLowerCase())
+                )
+              : undefined);
+
+          if (targetCustomer) {
+            const cName = targetCustomer.name;
+            if (targetCustomer.balance_owed <= 0) {
+              const settledVoice =
+                language === 'en'
+                  ? `${cName}'s account is already settled with ₹0 due. No reminder needed.`
+                  : language === 'pa'
+                  ? `${cName} ਦਾ ਖਾਤਾ ਪਹਿਲਾਂ ਹੀ ਕਲੀਅਰ ਹੈ, ਕੋਈ ਬਕਾਇਆ ਨਹੀਂ ਹੈ।`
+                  : `${cName} का हिसाब पहले से चुकता है, कोई तगादा बाकी नहीं है।`;
+              speechSynthesizer.speak(settledVoice, language);
+              onNavigateTab('ledger');
+              setTimeout(() => setVoiceState('idle'), 1500);
+              return;
+            }
+            const personVoice =
+              language === 'en'
+                ? `${cName} owes ₹${targetCustomer.balance_owed}. Opening payment reminder.`
+                : language === 'pa'
+                ? `${cName} ਵੱਲ ₹${targetCustomer.balance_owed} ਬਾਕੀ ਹਨ। ਯਾਦ-ਪੱਤਰ ਖੋਲ੍ਹ ਰਿਹਾ ਹਾਂ।`
+                : `${cName} पर ₹${targetCustomer.balance_owed} बाकी हैं। तगादा भेजने के लिए खोल रहा हूँ।`;
+            speechSynthesizer.speak(personVoice, language);
+            onNavigateTab('ledger');
+            if (onOpenRecovery) {
+              onOpenRecovery(1, targetCustomer.id);
+            }
+            setTimeout(() => setVoiceState('idle'), 1500);
+            return;
+          }
+
           onNavigateTab('ledger');
-          const recoveryThreshold = result.amount || 1000;
+          const recoveryThreshold = result.amount || 1;
+          const eligibleDebtors = customers
+            .filter((c) => Number(c.balance_owed) >= recoveryThreshold)
+            .sort((a, b) => Number(b.balance_owed) - Number(a.balance_owed));
+
+          if (eligibleDebtors.length === 0) {
+            const noneVoice =
+              language === 'en'
+                ? 'All customer accounts are settled. No pending payment reminders.'
+                : language === 'pa'
+                ? 'ਸਾਰੇ ਗਾਹਕਾਂ ਦਾ ਖਾਤਾ ਕਲੀਅਰ ਹੈ, ਕੋਈ ਬਾਕੀ ਨਹੀਂ।'
+                : 'सभी ग्राहकों का हिसाब चुकता है, कोई तगादा बाकी नहीं है।';
+            speechSynthesizer.speak(noneVoice, language);
+            setTimeout(() => setVoiceState('idle'), 1500);
+            return;
+          }
+
+          const topDebtor = eligibleDebtors[0];
+          const topName = topDebtor.name;
           const recoveryVoice =
             language === 'en'
-              ? `Customers owing over ₹${recoveryThreshold}. Send reminders?`
+              ? `${eligibleDebtors.length} customers have pending dues, topped by ${topName} at ₹${topDebtor.balance_owed}. Opening reminders.`
               : language === 'pa'
-              ? `₹${recoveryThreshold} ਤੋਂ ਵੱਧ ਬਾਕੀ ਵਾਲੇ ਗਾਹਕਾਂ ਨੂੰ ਯਾਦ-ਪੱਤਰ ਭੇਜਣਾ ਹੈ?`
-              : `₹${recoveryThreshold} से ज़्यादा बाकी वाले ग्राहकों की लिस्ट। तगादा भेजें?`;
+              ? `${eligibleDebtors.length} ਗਾਹਕਾਂ ਵੱਲ ਬਾਕੀ ਹੈ, ਸਭ ਤੋਂ ਵੱਧ ${topName} ਦੇ ₹${topDebtor.balance_owed} ਹਨ। ਯਾਦ-ਪੱਤਰ ਖੋਲ੍ਹ ਰਿਹਾ ਹਾਂ।`
+              : `${eligibleDebtors.length} ग्राहकों पर उधार बाकी है, सबसे ज़्यादा ${topName} के ₹${topDebtor.balance_owed} हैं। तगादा लिस्ट खोल रहा हूँ।`;
           speechSynthesizer.speak(recoveryVoice, language);
           if (onOpenRecovery) {
-            onOpenRecovery(recoveryThreshold);
+            onOpenRecovery(recoveryThreshold, topDebtor.id);
           }
           setTimeout(() => setVoiceState('idle'), 1500);
           return;

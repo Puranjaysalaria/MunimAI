@@ -78,6 +78,7 @@ export const AppContent: React.FC = () => {
   const [isDailySummaryOpen, setIsDailySummaryOpen] = useState(false);
   const [isRecoveryOpen, setIsRecoveryOpen] = useState(false);
   const [recoveryThreshold, setRecoveryThreshold] = useState(1000);
+  const [recoveryFocusCustomerId, setRecoveryFocusCustomerId] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [showUndoToast, setShowUndoToast] = useState(false);
   const [pendingUndoConfirm, setPendingUndoConfirm] = useState<{
@@ -209,8 +210,9 @@ export const AppContent: React.FC = () => {
       setIsSupplierOrdersOpen(true);
     },
     onOpenDailySummary: () => setIsDailySummaryOpen(true),
-    onOpenRecovery: (threshold) => {
+    onOpenRecovery: (threshold, focusCustomerId) => {
       setRecoveryThreshold(threshold);
+      setRecoveryFocusCustomerId(focusCustomerId || null);
       setIsRecoveryOpen(true);
     },
     onOpenReminderSettings: () => setIsReminderSettingsOpen(true),
@@ -657,10 +659,14 @@ export const AppContent: React.FC = () => {
       {/* Recovery Reminders Modal with UPI Links */}
       <RecoveryModal
         isOpen={isRecoveryOpen}
-        onClose={() => setIsRecoveryOpen(false)}
+        onClose={() => {
+          setIsRecoveryOpen(false);
+          setRecoveryFocusCustomerId(null);
+        }}
         customers={customers}
         shop={shop}
         thresholdAmount={recoveryThreshold}
+        focusCustomerId={recoveryFocusCustomerId}
         language={language}
         onOpenSettings={() => setIsReminderSettingsOpen(true)}
         onUpdateCustomer={(id, updates) => updateCustomer(id, updates)}

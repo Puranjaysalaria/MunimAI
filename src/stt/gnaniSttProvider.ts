@@ -317,7 +317,7 @@ export class GnaniSttProvider implements STTProvider {
               if (res.status === 429) {
                 consecutive429s = Math.min(4, consecutive429s + 1);
               }
-              if (res.status === 502 || res.status === 503 || res.status === 402) {
+              if (res.status === 401 || res.status === 402 || res.status === 502 || res.status === 503) {
                 gnaniUnavailableUntilMs = Date.now() + 5 * 60_000;
               }
               throw new Error(`Gnani STT HTTP ${res.status}`);

@@ -38,6 +38,7 @@ interface RecoveryModalProps {
   customers: Customer[];
   shop: Shop;
   thresholdAmount?: number;
+  focusCustomerId?: string | null;
   language: LanguageCode;
   onReminderSent?: (reminder: DraftReminder) => void;
   onOpenSettings?: () => void;
@@ -50,6 +51,7 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
   customers,
   shop,
   thresholdAmount,
+  focusCustomerId,
   language,
   onReminderSent,
   onOpenSettings,
@@ -57,8 +59,14 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
 }) => {
   const { t } = useI18n();
   const [sentMap, setSentMap] = useState<Record<string, boolean>>({});
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(focusCustomerId || null);
   const [cardLangOverrides, setCardLangOverrides] = useState<Record<string, LanguageCode>>({});
+
+  React.useEffect(() => {
+    if (isOpen && focusCustomerId) {
+      setExpandedId(focusCustomerId);
+    }
+  }, [isOpen, focusCustomerId]);
 
   const reminderSettings = {
     ...DEFAULT_REMINDER_SETTINGS,
@@ -76,8 +84,14 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
   );
 
   const draftReminders = React.useMemo(() => {
-    return buildDraftReminders(customers, shop, effectiveThreshold, undefined, now, language);
-  }, [customers, shop, effectiveThreshold, language]);
+    const base = buildDraftReminders(customers, shop, effectiveThreshold, undefined, now, language);
+    if (!focusCustomerId) return base;
+    return [...base].sort((a, b) => {
+      if (a.customer.id === focusCustomerId) return -1;
+      if (b.customer.id === focusCustomerId) return 1;
+      return 0;
+    });
+  }, [customers, shop, effectiveThreshold, language, focusCustomerId]);
 
   // Build message dynamically on demand (never rely on stale cached text)
   const getMessageForDraft = (draft: DraftReminder): { messageText: string; lang: LanguageCode } => {
