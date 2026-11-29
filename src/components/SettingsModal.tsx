@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useShop } from '../context/ShopContext';
 import { useI18n } from '../i18n';
 import { LanguageCode } from '../i18n/types';
@@ -29,6 +29,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
     String(shop.settings?.edit_age_days_threshold ?? DEFAULT_EDIT_AGE_DAYS_THRESHOLD)
   );
   const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setShopName(shop.name || '');
+      setUpiId(shop.upi_id || '');
+      setPinInput(shop.pin_hash || '');
+      setWakeWordEnabled(shop.settings?.wake_word_enabled ?? true);
+      setCloudSpeechEnabled(shop.settings?.cloud_speech_enabled ?? true);
+      setEditRupeeThreshold(String(shop.settings?.edit_rupee_threshold ?? DEFAULT_EDIT_RUPEE_THRESHOLD));
+      setEditAgeDaysThreshold(String(shop.settings?.edit_age_days_threshold ?? DEFAULT_EDIT_AGE_DAYS_THRESHOLD));
+    }
+  }, [isOpen, shop]);
 
   if (!isOpen) return null;
 
@@ -131,7 +143,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
               type="text"
               value={upiId}
               onChange={(e) => setUpiId(e.target.value)}
-              placeholder="sharma@okaxis"
+              placeholder="yourname@upi"
               className={`w-full px-4 py-3 rounded-xl border font-mono focus:outline-none focus:ring-2 transition-all ${
                 upiId.trim().length > 0
                   ? isValidUPI(upiId)

@@ -1008,7 +1008,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
           shop_id: shop.id,
           name: custData.name,
           phone: custData.phone || null,
-          preferred_language: custData.preferred_language || null,
+          preferred_language: custData.preferred_language || 'hi',
           address_note: custData.address_note || null,
           credit_limit: custData.credit_limit || 5000,
           balance_owed: custData.balance_owed || 0,
@@ -1027,7 +1027,8 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const newCust: Customer = {
       ...custData,
-      id: cloudId || `cust-${Date.now()}`,
+      preferred_language: custData.preferred_language || 'hi',
+      id: cloudId || crypto.randomUUID(),
       shop_id: shop.id,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),

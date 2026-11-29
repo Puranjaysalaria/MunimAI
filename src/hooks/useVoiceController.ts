@@ -1644,11 +1644,22 @@ export function useVoiceController({
           );
           nextCustomer = found || null;
         }
+        const updatedAmount = updates.amount !== undefined ? updates.amount : prev.amount;
+        const updatedIntent = updates.intent !== undefined ? updates.intent : prev.intent;
+        const updatedNote = updates.note !== undefined ? updates.note : prev.note;
+        const cleanTranscript = [
+          nextCustomerName,
+          `₹${updatedAmount} ${updatedIntent}`,
+          updatedNote,
+        ]
+          .filter(Boolean)
+          .join(' • ');
         return {
           ...prev,
           ...updates,
           customer: nextCustomer,
           customerName: nextCustomerName,
+          rawText: cleanTranscript || prev.rawText,
         };
       });
     },

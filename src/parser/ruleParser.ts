@@ -90,7 +90,7 @@ export function parseWithRules(
   const isCreditPhrase = /\b(udhaar|udhar|khate\s*mein|khate\s*me|naame|udharaan|loan|loans|credit|borrow|borrowed|lent|lend|on\s*credit|due)\b/i.test(lower);
   const isPaymentPhrase = /\b(diye|diya|jama|lauta\s*diye|de\s*ditta|wapis\s*kite|pay\s*kitta|paid|pay|payment|repaid|repay|returned|received|cleared|settled|given|gave|give|gives|has\s+given|have\s+given|handed|sent|deposited|transferred)\b/i.test(lower) ||
     /(दिए|दिया|जमा|वापिस|ਲੌਟਾ|ਦਿੱਤੇ|ਦਿੱਤਾ|ਜਮ੍ਹਾ)/.test(lower);
-  const isSalePhrase = /\b(bechi|becha|bika|biki|vechi|vech|sale|sales|cash\s*sale|becho|sold|sell|selling)\b/i.test(lower);
+  const isSalePhrase = /\b(bechi|becha|bika|biki|vechi|vech|sale|sales|cash\s*sale|cash|nagad|becho|sold|sell|selling)\b/i.test(lower);
 
   // Multi-lingual & multi-script Yes / No recognition
   const isYesWord = (t: string) =>

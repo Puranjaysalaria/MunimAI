@@ -660,7 +660,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                         <CustomerAvatar
                           name={getLocalizedCustomerName(cust.name, language)}
                           size="md"
-                          trustScore={cust.trust_score}
+                          trustScore={calculateCustomerTrustScore(cust, transactions).score}
                           showBadge
                         />
 
@@ -671,7 +671,7 @@ export const Ledger: React.FC<LedgerProps> = ({
 
                           <div className="flex items-center space-x-2 mt-1">
                             <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800">
-                              {t.ledger.trustLabel}: {cust.trust_score}%
+                              {t.ledger.trustLabel}: {calculateCustomerTrustScore(cust, transactions).score}%
                             </span>
 
                             {cust.address_note && (

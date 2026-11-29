@@ -503,6 +503,7 @@ export const AppContent: React.FC = () => {
                   setSupplierOrdersTargetSupplierId(null);
                   setIsSupplierOrdersOpen(true);
                 }}
+                onOpenBillScan={() => setIsBillScanOpen(true)}
                 onQuickStockOrder={(item) => {
                   const sup = findSupplierForItem(item, suppliers);
                   setSupplierOrdersTargetSupplierId(sup?.id || null);

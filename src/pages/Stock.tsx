@@ -23,6 +23,7 @@ import { triggerHaptic, playAudioCue } from '../lib/sound';
 
 interface StockProps {
   onOpenSupplierOrders: () => void;
+  onOpenBillScan?: () => void;
   onQuickStockOrder: (item: Item) => void;
   highlightedItemId?: string | null;
   priceChangeInfo?: LastPriceChange | null;
@@ -32,6 +33,7 @@ interface StockProps {
 
 export const Stock: React.FC<StockProps> = ({
   onOpenSupplierOrders,
+  onOpenBillScan,
   onQuickStockOrder,
   highlightedItemId,
   priceChangeInfo,
@@ -110,15 +112,32 @@ export const Stock: React.FC<StockProps> = ({
             </p>
           </div>
 
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.94 }}
-            onClick={handleOpenSuppliers}
-            className="touch-target-64 px-4 py-2.5 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-900 font-black text-xs rounded-2xl shadow-md flex flex-col items-center justify-center space-y-1 border border-amber-300 flex-shrink-0 ml-3"
-          >
-            <Truck className="w-5 h-5 mb-0.5" />
-            <span>{t.stock.supplierListBtn}</span>
-          </motion.button>
+          <div className="flex items-center space-x-2 flex-shrink-0 ml-3">
+            {onOpenBillScan && (
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.94 }}
+                onClick={() => {
+                  triggerHaptic('start');
+                  playAudioCue('start');
+                  onOpenBillScan();
+                }}
+                className="touch-target-64 px-3.5 py-2.5 bg-white/15 hover:bg-white/25 text-white font-black text-xs rounded-2xl shadow-md flex flex-col items-center justify-center space-y-1 border border-white/25"
+              >
+                <Sparkles className="w-5 h-5 mb-0.5 text-amber-300" />
+                <span>{language === 'en' ? 'Scan Bill' : language === 'pa' ? 'ਬਿੱਲ ਸਕੈਨ' : 'बिल स्कैन'}</span>
+              </motion.button>
+            )}
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.94 }}
+              onClick={handleOpenSuppliers}
+              className="touch-target-64 px-4 py-2.5 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-900 font-black text-xs rounded-2xl shadow-md flex flex-col items-center justify-center space-y-1 border border-amber-300"
+            >
+              <Truck className="w-5 h-5 mb-0.5" />
+              <span>{t.stock.supplierListBtn}</span>
+            </motion.button>
+          </div>
         </motion.div>
 
         {/* Smart Seasonal Stocking Alert Card */}
@@ -197,8 +216,22 @@ export const Stock: React.FC<StockProps> = ({
         {displayedAnalyses.length === 0 ? (
           <div className="col-span-full bg-white rounded-3xl p-12 text-center text-slate-400 border border-gray-200">
             <PackageCheck className="w-14 h-14 mx-auto text-emerald-500 mb-3" />
-            <p className="font-bold text-base text-slate-800">{t.stock.allStockFull}</p>
-            <p className="text-xs text-slate-400 mt-1">{t.stock.noItemsLow}</p>
+            <p className="font-bold text-base text-slate-800">
+              {items.length === 0
+                ? language === 'en'
+                  ? 'No items in inventory yet'
+                  : language === 'pa'
+                  ? 'ਸਟਾਕ ਵਿੱਚ ਹਾਲੇ ਕੋਈ ਚੀਜ਼ ਨਹੀਂ ਹੈ'
+                  : 'स्टॉक में अभी कोई सामान नहीं है'
+                : t.stock.allStockFull}
+            </p>
+            <p className="text-xs text-slate-400 mt-1">
+              {items.length === 0
+                ? language === 'en'
+                  ? 'Scan a bill or add items by voice to start tracking stock.'
+                  : 'स्टॉक शुरू करने के लिए बिल स्कैन करें या बोलकर सामान जोड़ें।'
+                : t.stock.noItemsLow}
+            </p>
           </div>
         ) : (
           displayedAnalyses.map((analysis, idx) => {
