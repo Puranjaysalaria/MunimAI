@@ -38,6 +38,7 @@ const DEFAULT_GNANI_TIMEOUT_MS = 12_000;
 // Single-active-request queue + exponential backoff for Gnani REST calls
 let activeSttQueue: Promise<unknown> = Promise.resolve();
 let consecutive429s = 0;
+let gnaniUnavailableUntilMs = 0;
 
 function enqueueGnaniSttRequest<T>(task: () => Promise<T>): Promise<T> {
   const next = activeSttQueue.then(async () => {
@@ -80,6 +81,7 @@ export class GnaniSttProvider implements STTProvider {
   private getFallbackReasonForCloudCheck(options: GnaniSttOptions): FallbackReason | null {
     if (options.cloudSpeechEnabled === false) return 'cloud_disabled';
     if (isCloudSpeechKillSwitchActive()) return 'kill_switch';
+    if (Date.now() < gnaniUnavailableUntilMs) return 'http_5xx';
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
     if (getRemainingVoiceBudgetInr() <= 0) return 'budget_exceeded';
     if (!this.isSupported) return 'error';
@@ -147,6 +149,21 @@ export class GnaniSttProvider implements STTProvider {
     const preCheckFallback = this.getFallbackReasonForCloudCheck(options);
     if (preCheckFallback) {
       return this.fallbackToBrowser(options, callbacks, preCheckFallback);
+    }
+
+    // Check auth token BEFORE recording so Demo / unauthenticated sessions immediately use live Browser STT
+    if (typeof import.meta !== 'undefined' && import.meta.env?.MODE !== 'test') {
+      let hasAuthToken = false;
+      try {
+        const { supabase } = await import('../lib/supabase');
+        const { data } = await supabase.auth.getSession();
+        hasAuthToken = Boolean(data?.session?.access_token);
+      } catch {
+        hasAuthToken = false;
+      }
+      if (!hasAuthToken) {
+        return this.fallbackToBrowser(options, callbacks, 'http_401');
+      }
     }
 
     const profile = getLanguageVoiceProfile(options.language);
@@ -300,6 +317,9 @@ export class GnaniSttProvider implements STTProvider {
               if (res.status === 429) {
                 consecutive429s = Math.min(4, consecutive429s + 1);
               }
+              if (res.status === 502 || res.status === 503 || res.status === 402) {
+                gnaniUnavailableUntilMs = Date.now() + 5 * 60_000;
+              }
               throw new Error(`Gnani STT HTTP ${res.status}`);
             }
             consecutive429s = 0;
@@ -323,8 +343,22 @@ export class GnaniSttProvider implements STTProvider {
               costInr,
             });
 
+            const cleanTranscript = String(data.transcript || '').trim();
+            if (!cleanTranscript) {
+              callbacks.onError({
+                code: 'no-speech',
+                message:
+                  options?.language === 'en'
+                    ? 'No speech detected. Please speak again.'
+                    : 'कोई आवाज़ सुनाई नहीं दी। कृपया फिर से बोलें।',
+              });
+              this.state = 'idle';
+              callbacks.onStateChange('idle');
+              return;
+            }
+
             callbacks.onResult({
-              transcript: String(data.transcript || ''),
+              transcript: cleanTranscript,
               isFinal: true,
               confidence: typeof data.confidence === 'number' ? data.confidence : 0.95,
               speechStartedAtMs:

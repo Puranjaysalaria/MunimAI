@@ -307,20 +307,20 @@ export function generate14DaysTransactions(): Transaction[] {
       Math.max(todayStart, now - Math.min(maxAgoMs, Math.floor(elapsedToday * fallbackRatio)))
     ).toISOString();
 
-  // Today's Cash Sale (with items so Today's Business & Profit match immediately)
+  // Today's Cash Sale (with items matching INITIAL_ITEMS selling_price so profit is positive & consistent)
   txs.push({
     id: 'tx-today-cash-sale-morning',
     shop_id: DEMO_SHOP_ID,
     type: 'sale',
-    amount: 640,
+    amount: 648,
     created_at: todayIso(3 * 3600000, 0.55),
     confirmed_by_voice: true,
-    voice_transcript: '2 packet doodh, 4 kilo chini, 10 maggi cash sale 640',
+    voice_transcript: '2 doodh, 4 kilo chini, 10 maggi, 8 biscuit cash sale 648',
     items: [
-      { name: 'doodh', quantity: 2, unit: 'packet', price: 112 },
+      { name: 'doodh', quantity: 2, unit: 'litre', price: 132 },
       { name: 'chini', quantity: 4, unit: 'kilo', price: 176 },
       { name: 'maggi', quantity: 10, unit: 'packet', price: 140 },
-      { name: 'parle-g', quantity: 20, unit: 'packet', price: 200 },
+      { name: 'biscuit', quantity: 8, unit: 'packet', price: 200 },
     ],
     synced: true,
   });
@@ -339,7 +339,7 @@ export function generate14DaysTransactions(): Transaction[] {
     items: [
       { name: 'aata', quantity: 5, unit: 'kilo', price: 190 },
       { name: 'chini', quantity: 5, unit: 'kilo', price: 220 },
-      { name: 'maggi', quantity: 6, unit: 'packet', price: 84 },
+      { name: 'maggi', quantity: 6, unit: 'packet', price: 90 },
     ],
     synced: true,
   });
