@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { AlertTriangle, X, RotateCcw } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, X, RotateCcw, Mic } from 'lucide-react';
 import { Customer, Transaction } from '../../types/schema';
 import { LanguageCode } from '../../i18n/types';
 import { formatINR } from '../../lib/utils';
@@ -23,17 +23,75 @@ export const UndoConfirmModal: React.FC<UndoConfirmModalProps> = ({
   onCancel,
 }) => {
   const sttRef = useRef<STTProvider | null>(null);
+  const onConfirmRef = useRef(onConfirm);
+  const onCancelRef = useRef(onCancel);
+  onConfirmRef.current = onConfirm;
+  onCancelRef.current = onCancel;
+  const [isListeningReply, setIsListeningReply] = useState(false);
 
   useEffect(() => {
     if (!transaction) {
+      setIsListeningReply(false);
       if (sttRef.current) {
-        try { sttRef.current.stopListening(); } catch {}
+        try { sttRef.current.abortListening(); } catch {}
         sttRef.current = null;
       }
       return;
     }
 
     let cancelled = false;
+    let handled = false;
+    let retryCount = 0;
+
+    const handleTranscript = (raw: string, isFinal: boolean) => {
+      if (cancelled || handled) return;
+      const lower = raw.trim().toLowerCase();
+      if (
+        /\b(yes|yeah|yep|ya|haan|haanji|ha|confirm|undo|ok|okay|theek|sure|remove|delete|kar\s*do|karo)\b/i.test(lower) ||
+        /(हाँ|हां|ठीक|ਹਾਂ|ਕਰ\s*ਦਿਓ)/.test(raw)
+      ) {
+        handled = true;
+        setIsListeningReply(false);
+        try { sttRef.current?.abortListening(); } catch {}
+        triggerHaptic('success');
+        playAudioCue('cancel');
+        onConfirmRef.current();
+      } else if (
+        isFinal &&
+        (/\b(no|nahi|nah|cancel|keep|stop|ruko)\b/i.test(lower) || /(नहीं|रद्द|ਨਹੀਂ|ਰੱਦ)/.test(raw))
+      ) {
+        handled = true;
+        setIsListeningReply(false);
+        try { sttRef.current?.abortListening(); } catch {}
+        onCancelRef.current();
+      }
+    };
+
+    const beginListening = () => {
+      if (cancelled || handled) return;
+      const provider = createSTTProvider(undefined, { language, cloudSpeechEnabled: true });
+      if (!provider.isSupported) return;
+      sttRef.current = provider;
+      setIsListeningReply(true);
+      provider.startListening(
+        { language, continuous: false, interimResults: true, maxDurationMs: 8000 },
+        {
+          onResult: (res) => handleTranscript(res.transcript, res.isFinal),
+          onError: (err) => {
+            if (cancelled || handled) return;
+            setIsListeningReply(false);
+            if ((err.code === 'no-speech' || err.code === 'aborted') && retryCount < 1) {
+              retryCount += 1;
+              setTimeout(beginListening, 250);
+            }
+          },
+          onStateChange: (st) => {
+            if (!cancelled && st === 'idle') setIsListeningReply(false);
+          },
+        }
+      );
+    };
+
     const typeLabel =
       transaction.type === 'sale'
         ? language === 'en' ? 'sale' : 'नकद बिक्री'
@@ -45,38 +103,22 @@ export const UndoConfirmModal: React.FC<UndoConfirmModalProps> = ({
 
     const warningMsg =
       language === 'en'
-        ? `Warning: Are you sure you want to undo the ${typeLabel} transaction of ₹${transaction.amount}? Say Yes to confirm or Cancel.`
+        ? `Undo ${typeLabel} of ₹${transaction.amount}? Say Yes to confirm or No to cancel.`
         : language === 'pa'
-        ? `ਚੇਤਾਵਨੀ: ਕੀ ਤੁਸੀਂ ₹${transaction.amount} ਦਾ ${typeLabel} ਸੌਦਾ ਵਾਪਸ ਲੈਣਾ ਚਾਹੁੰਦੇ ਹੋ? ਪੁਸ਼ਟੀ ਲਈ ਹਾਂ ਕਹੋ।`
-        : `सावधान: क्या आप ₹${transaction.amount} का ${typeLabel} लेन-देन वापस लेना चाहते हैं? पुष्टि के लिए हाँ बोलें या दबाएँ।`;
+        ? `₹${transaction.amount} ਦਾ ${typeLabel} ਸੌਦਾ ਵਾਪਸ ਲੈਣਾ ਹੈ? ਪੁਸ਼ਟੀ ਲਈ ਹਾਂ ਕਹੋ।`
+        : `₹${transaction.amount} का ${typeLabel} वापस लेना है? पुष्टि के लिए हाँ बोलें।`;
 
     speechSynthesizer.speak(warningMsg, language).then(() => {
-      if (cancelled) return;
-      const provider = createSTTProvider(undefined, { language, cloudSpeechEnabled: true });
-      if (!provider.isSupported) return;
-      sttRef.current = provider;
-      provider.startListening(
-        { language, continuous: false, interimResults: false },
-        {
-          onResult: (res) => {
-            if (!res.isFinal) return;
-            const lower = res.transcript.trim().toLowerCase();
-            if (/\b(yes|haan|ha|confirm|undo|ok|theek|sure|remove|delete)\b/i.test(lower) || /(हाँ|ठीक|ਹਾਂ)/.test(res.transcript)) {
-              onConfirm();
-            } else if (/\b(no|nahi|cancel|keep|stop)\b/i.test(lower) || /(नहीं|रद्द|ਨਹੀਂ)/.test(res.transcript)) {
-              onCancel();
-            }
-          },
-          onError: () => {},
-          onStateChange: () => {},
-        }
-      );
+      if (!cancelled) {
+        setTimeout(beginListening, 150);
+      }
     });
 
     return () => {
       cancelled = true;
+      setIsListeningReply(false);
       if (sttRef.current) {
-        try { sttRef.current.stopListening(); } catch {}
+        try { sttRef.current.abortListening(); } catch {}
         sttRef.current = null;
       }
     };
@@ -143,6 +185,19 @@ export const UndoConfirmModal: React.FC<UndoConfirmModalProps> = ({
             <div className="text-xs font-bold text-slate-700">Customer: {customerName}</div>
           )}
         </div>
+
+        {isListeningReply && (
+          <div className="flex items-center justify-center space-x-2 text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-xl py-2 px-3">
+            <Mic className="w-4 h-4 animate-pulse" />
+            <span>
+              {language === 'en'
+                ? 'Listening… Say "Yes" to undo or "No" to keep'
+                : language === 'pa'
+                ? 'ਸੁਣ ਰਿਹਾ ਹਾਂ… "ਹਾਂ" ਜਾਂ "ਨਹੀਂ" ਕਹੋ'
+                : 'सुन रहा हूँ… "हाँ" या "नहीं" बोलें'}
+            </span>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-3 pt-1">
           <button
