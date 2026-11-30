@@ -987,6 +987,9 @@ export class SpeechSynthesizer {
     }
 
     // 3. Device voice (Web Speech API)
+    if (allowCloud && ttsFallbackReason !== 'none') {
+      console.info('[Voice TTS] Falling back to device voice:', ttsFallbackReason);
+    }
     if (this.synth) {
       const t0 = Date.now();
       await this.speakWithDeviceSynth(text, lang);

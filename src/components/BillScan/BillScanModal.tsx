@@ -275,7 +275,7 @@ export const BillScanModal: React.FC<BillScanModalProps> = ({
       sttProviderRef.current = provider;
 
       provider.startListening(
-        { language, continuous: true, interimResults: true, isPillActive: true, maxDurationMs: 15_000 },
+        { language, continuous: false, interimResults: true, isPillActive: true, maxDurationMs: 12_000 },
         {
           onResult: (result) => {
             const text = result.transcript.trim();
@@ -285,7 +285,9 @@ export const BillScanModal: React.FC<BillScanModalProps> = ({
             }
           },
           onError: (err) => {
-            console.warn('Bill scan STT error:', err);
+            if (err.code !== 'no-speech' && err.code !== 'aborted') {
+              console.warn('Bill scan STT notice:', err.message);
+            }
             setIsListening(false);
           },
           onStateChange: (state) => {
