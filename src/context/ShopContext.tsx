@@ -1130,7 +1130,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const addCustomer = async (custData: Omit<Customer, 'id' | 'shop_id' | 'created_at' | 'updated_at'>): Promise<Customer> => {
     let cloudId: string | null = null;
 
-    if (isSupabaseConfigured() && navigator.onLine) {
+    if (isSupabaseConfigured() && navigator.onLine && shop.id && shop.id !== DEMO_SHOP_ID) {
       try {
         const { data, error } = await supabase.from('customers').insert({
           shop_id: shop.id,
@@ -1209,8 +1209,8 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
     }
 
-    // Save to Supabase Cloud if configured & online
-    if (isSupabaseConfigured() && !isOffline) {
+    // Save to Supabase Cloud if configured, online & not in Demo Mode
+    if (isSupabaseConfigured() && !isOffline && shop.id && shop.id !== DEMO_SHOP_ID) {
       const dbTxId = txUuid;
       const cust = newTx.customer_id ? customers.find((c) => c.id === newTx.customer_id) : undefined;
       const change =
@@ -1454,7 +1454,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       prev.map((t) => (t.id === transactionId ? { ...t, proof_clip_path: proofClipPath } : t))
     );
 
-    if (isSupabaseConfigured() && navigator.onLine) {
+    if (isSupabaseConfigured() && navigator.onLine && shop.id && shop.id !== DEMO_SHOP_ID) {
       supabase
         .from('transactions')
         .update({ proof_clip_path: proofClipPath })
@@ -1506,7 +1506,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       })
     );
 
-    if (isSupabaseConfigured() && navigator.onLine) {
+    if (isSupabaseConfigured() && navigator.onLine && shop.id && shop.id !== DEMO_SHOP_ID) {
       supabase
         .from('customers')
         .update({ ...updates, updated_at: new Date().toISOString() })

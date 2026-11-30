@@ -314,6 +314,9 @@ export const AppContent: React.FC = () => {
       voice.voiceState === 'listening' ||
       voice.voiceState === 'thinking' ||
       Boolean(voice.pendingConfirmation) ||
+      Boolean(pendingUndoConfirm) ||
+      showProofPrompt ||
+      isBillScanOpen ||
       voice.disambiguationCustomers.length > 0;
 
     const shouldWakeWordBeActive =
@@ -352,6 +355,9 @@ export const AppContent: React.FC = () => {
     voice.isListening,
     voice.voiceState,
     voice.pendingConfirmation,
+    pendingUndoConfirm,
+    showProofPrompt,
+    isBillScanOpen,
     voice.disambiguationCustomers.length,
     language,
     voice.processInput,
