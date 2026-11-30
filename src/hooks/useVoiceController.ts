@@ -30,6 +30,9 @@ interface UseVoiceControllerProps {
   isOnline: boolean;
   onSaveTransaction: (tx: Omit<Transaction, 'id' | 'shop_id' | 'created_at'>) => Transaction;
   onUndoLast: (filterType?: Transaction['type']) => { success: boolean; message: string; awaitingConfirm?: boolean };
+  isUndoPending?: boolean;
+  onConfirmUndo?: () => void;
+  onCancelUndo?: () => void;
   onNavigateTab: (tab: 'home' | 'ledger' | 'stock' | 'today') => void;
   onOpenSupplierOrders?: (supplierId?: string) => void;
   onOpenDailySummary?: () => void;
@@ -62,6 +65,9 @@ export function useVoiceController({
   isOnline,
   onSaveTransaction,
   onUndoLast,
+  isUndoPending,
+  onConfirmUndo,
+  onCancelUndo,
   onNavigateTab,
   onOpenSupplierOrders,
   onOpenDailySummary,
@@ -374,7 +380,7 @@ export function useVoiceController({
         // Safety Tier: Delete specific old entry/clip/bill is tap-only,
         // EXCEPT safe single-step undo/cancel/remove of the last transaction
         const isLastTxUndoPhrase =
-          /\b(undo|last|latest|recent|just\s*(now|made|added)|pichla|pichli|aakhri|abhi\s*wala|abhi\s*wali|पिछला|आखिरी|ਪਿਛਲਾ|ਆਖਰੀ)\b/i.test(
+          /\b(undo|last|latest|recent|just\s*(now|made|added)|payment|sale|credit|udhaar|udhar|expense|pichla|pichli|aakhri|abhi\s*wala|abhi\s*wali|पिछला|आखिरी|ਪਿਛਲਾ|ਆਖਰੀ)\b/i.test(
             text
           ) && /\b(undo|cancel|remove|delete|revert|wapas|hatao|hata\s*do|mitao|mita\s*do|वापस|हटा|मिटा|ਰੱਦ|ਹਟਾ)\b/i.test(text);
 
@@ -418,7 +424,10 @@ export function useVoiceController({
 
         // 1. Control Intents
         if (result.intent === 'confirm_yes') {
-          if (pendingConfirmation) {
+          if (isUndoPending && onConfirmUndo) {
+            onConfirmUndo();
+            setVoiceState('idle');
+          } else if (pendingConfirmation) {
             handleConfirmSave();
           } else {
             speechSynthesizer.speak(
@@ -435,7 +444,12 @@ export function useVoiceController({
         }
 
         if (result.intent === 'confirm_no') {
-          handleCancelConfirmation();
+          if (isUndoPending && onCancelUndo) {
+            onCancelUndo();
+            setVoiceState('idle');
+          } else {
+            handleCancelConfirmation();
+          }
           return;
         }
 

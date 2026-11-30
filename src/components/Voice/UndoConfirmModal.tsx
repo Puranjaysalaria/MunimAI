@@ -103,14 +103,14 @@ export const UndoConfirmModal: React.FC<UndoConfirmModalProps> = ({
 
     const warningMsg =
       language === 'en'
-        ? `Undo ${typeLabel} of ₹${transaction.amount}? Say Yes to confirm or No to cancel.`
+        ? `Undo ₹${transaction.amount} ${typeLabel}? Say Yes or No.`
         : language === 'pa'
-        ? `₹${transaction.amount} ਦਾ ${typeLabel} ਸੌਦਾ ਵਾਪਸ ਲੈਣਾ ਹੈ? ਪੁਸ਼ਟੀ ਲਈ ਹਾਂ ਕਹੋ।`
-        : `₹${transaction.amount} का ${typeLabel} वापस लेना है? पुष्टि के लिए हाँ बोलें।`;
+        ? `₹${transaction.amount} ਦਾ ${typeLabel} ਵਾਪਸ ਲੈਣਾ ਹੈ? ਹਾਂ ਜਾਂ ਨਹੀਂ ਕਹੋ।`
+        : `₹${transaction.amount} का ${typeLabel} वापस लेना है? हाँ या नहीं बोलें।`;
 
     speechSynthesizer.speak(warningMsg, language).then(() => {
       if (!cancelled) {
-        setTimeout(beginListening, 150);
+        setTimeout(beginListening, 250);
       }
     });
 

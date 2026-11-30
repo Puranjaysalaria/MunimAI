@@ -178,6 +178,16 @@ export const AppContent: React.FC = () => {
     isOnline,
     activeStockItem: activeTab === 'stock' ? selectedStockItem : null,
     shopSettings: shop.settings,
+    isUndoPending: Boolean(pendingUndoConfirm),
+    onConfirmUndo: () => {
+      if (!pendingUndoConfirm) return;
+      const res = undoLastTransaction(pendingUndoConfirm.filterType);
+      setPendingUndoConfirm(null);
+      speechSynthesizer.speak(res.message, language);
+    },
+    onCancelUndo: () => {
+      setPendingUndoConfirm(null);
+    },
     onApplyTransactionCorrection: applyTransactionCorrection,
     onSaveTransaction: (txData) => {
       const savedTx = addTransaction(txData);
