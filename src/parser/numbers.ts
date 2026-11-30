@@ -214,9 +214,9 @@ export function extractAmount(text: string): number | null {
     if (extracted.length > 0) return extracted[0];
   }
 
-  // 2. Filter out numbers that represent quantities with units (e.g. "2 kilo", "1 packet")
+  // 2. Filter out numbers that represent quantities with units (e.g. "2 kilo", "1 packet", "one packet")
   const textWithoutUnits = clean.replace(
-    /(\b\d+(?:\.\d+)?|\badha\b|\baadha\b|\bpaav\b|\bpao\b|\bdedh\b|\bdhai\b|\bek\b|\bik\b|\bdo\b|\bteen\b|\bchar\b|\bpaanch\b|\bpanj\b|\bcheh\b|\bsaat\b|\baath\b|\bnau\b|\bdas\b)\s*(kilo|kg|kgs|kilogram|ser|litre|liter|ltr|lit|l|gram|gm|gms|g|packet|packets|pkt|pkts|dibba|dabba|piece|pieces|nag|pc|pcs|bori|bag)\b/gi,
+    /(\b\d+(?:\.\d+)?|\bone\b|\btwo\b|\bthree\b|\bfour\b|\bfive\b|\bsix\b|\bseven\b|\beight\b|\bnine\b|\bten\b|\beleven\b|\btwelve\b|\bfifteen\b|\btwenty\b|\badha\b|\baadha\b|\bpaav\b|\bpao\b|\bdedh\b|\bdhai\b|\bek\b|\bik\b|\bdo\b|\bteen\b|\bchar\b|\bpaanch\b|\bpanj\b|\bcheh\b|\bsaat\b|\baath\b|\bnau\b|\bdas\b)\s*(kilo|kg|kgs|kilogram|ser|litre|liter|ltr|lit|l|gram|gm|gms|g|packet|packets|pkt|pkts|pack|packs|dibba|dabba|piece|pieces|nag|pc|pcs|bori|bag|bags|bottle|bottles|box|boxes|dozen)\b/gi,
     ' '
   );
 
@@ -235,8 +235,8 @@ export function extractAmount(text: string): number | null {
 export function extractQuantityAndUnit(text: string): { quantity: number | null; unit: string | null } {
   const clean = cleanText(text);
 
-  // Pattern directly matching "<qty> <unit>" like "5 kg", "5 kilo", "2 litre", "adha kilo"
-  const directMatch = clean.match(/(\b\d+(?:\.\d+)?|\badha\b|\baadha\b|\bpaav\b|\bpao\b|\bdedh\b|\bdhai\b|\bek\b|\bik\b|\bdo\b|\bteen\b|\bchar\b|\bpaanch\b|\bpanj\b|\bcheh\b|\bsaat\b|\baath\b|\bnau\b|\bdas\b)\s*(kilo|kg|kgs|kilogram|ser|litre|liter|ltr|lit|l|gram|gm|gms|g|packet|packets|pkt|pkts|dibba|dabba|piece|pieces|nag|pc|pcs|bori|bag)\b/i);
+  // Pattern directly matching "<qty> <unit>" like "5 kg", "5 kilo", "one packet", "2 litre", "adha kilo"
+  const directMatch = clean.match(/(\b\d+(?:\.\d+)?|\bone\b|\btwo\b|\bthree\b|\bfour\b|\bfive\b|\bsix\b|\bseven\b|\beight\b|\bnine\b|\bten\b|\beleven\b|\btwelve\b|\bfifteen\b|\btwenty\b|\badha\b|\baadha\b|\bpaav\b|\bpao\b|\bdedh\b|\bdhai\b|\bek\b|\bik\b|\bdo\b|\bteen\b|\bchar\b|\bpaanch\b|\bpanj\b|\bcheh\b|\bsaat\b|\baath\b|\bnau\b|\bdas\b)\s*(kilo|kg|kgs|kilogram|ser|litre|liter|ltr|lit|l|gram|gm|gms|g|packet|packets|pkt|pkts|pack|packs|dibba|dabba|piece|pieces|nag|pc|pcs|bori|bag|bags|bottle|bottles|box|boxes|dozen)\b/i);
 
   if (directMatch) {
     const qRaw = directMatch[1];
@@ -248,9 +248,9 @@ export function extractQuantityAndUnit(text: string): { quantity: number | null;
     let unit = 'kilo';
     if (['litre', 'liter', 'ltr', 'lit', 'l'].includes(uRaw)) unit = 'litre';
     else if (['gram', 'gm', 'gms', 'g'].includes(uRaw)) unit = 'gram';
-    else if (['packet', 'packets', 'pkt', 'pkts', 'dibba', 'dabba'].includes(uRaw)) unit = 'packet';
-    else if (['piece', 'pieces', 'nag', 'pc', 'pcs'].includes(uRaw)) unit = 'piece';
-    else if (['bori', 'bag'].includes(uRaw)) unit = 'bori';
+    else if (['packet', 'packets', 'pkt', 'pkts', 'pack', 'packs', 'dibba', 'dabba'].includes(uRaw)) unit = 'packet';
+    else if (['piece', 'pieces', 'nag', 'pc', 'pcs', 'bottle', 'bottles', 'box', 'boxes', 'dozen'].includes(uRaw)) unit = 'piece';
+    else if (['bori', 'bag', 'bags'].includes(uRaw)) unit = 'bori';
 
     return { quantity, unit };
   }

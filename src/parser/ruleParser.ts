@@ -789,7 +789,11 @@ export function parseWithRules(
 
   // 7. Sale Intent: "Aaj 5 kilo chini bechi" / "becha" / "vechi" / "bika" / "sold" / "cash sale"
   if (isSalePhrase || (firstItem && qtyInfo.quantity)) {
-    let finalAmount = amount;
+    const hasExplicitCurrency = /\b(?:rupaye|rupees|ruppees|rs|inr|bucks|ka|ke|for)\b|₹/i.test(lower);
+    let finalAmount =
+      amount && !hasExplicitCurrency && qtyInfo.quantity && amount === qtyInfo.quantity && firstItem
+        ? null
+        : amount;
     if (!finalAmount && mentionedItems.length > 0 && context.items && context.items.length > 0) {
       let total = 0;
       let matchedAny = false;
