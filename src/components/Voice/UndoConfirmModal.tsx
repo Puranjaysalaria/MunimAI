@@ -23,6 +23,7 @@ export const UndoConfirmModal: React.FC<UndoConfirmModalProps> = ({
   onCancel,
 }) => {
   const sttRef = useRef<STTProvider | null>(null);
+  const startListeningRef = useRef<() => void>(() => {});
   const onConfirmRef = useRef(onConfirm);
   const onCancelRef = useRef(onCancel);
   onConfirmRef.current = onConfirm;
@@ -69,28 +70,39 @@ export const UndoConfirmModal: React.FC<UndoConfirmModalProps> = ({
 
     const beginListening = () => {
       if (cancelled || handled) return;
+      if (sttRef.current) {
+        try { sttRef.current.abortListening(); } catch {}
+      }
       const provider = createSTTProvider(undefined, { language, cloudSpeechEnabled: true });
       if (!provider.isSupported) return;
       sttRef.current = provider;
       setIsListeningReply(true);
       provider.startListening(
-        { language, continuous: false, interimResults: true, maxDurationMs: 8000 },
+        { language, continuous: false, interimResults: true, maxDurationMs: 10000 },
         {
           onResult: (res) => handleTranscript(res.transcript, res.isFinal),
           onError: (err) => {
             if (cancelled || handled) return;
             setIsListeningReply(false);
-            if ((err.code === 'no-speech' || err.code === 'aborted') && retryCount < 1) {
+            if ((err.code === 'no-speech' || err.code === 'aborted') && retryCount < 3) {
               retryCount += 1;
-              setTimeout(beginListening, 250);
+              setTimeout(beginListening, 300);
             }
           },
           onStateChange: (st) => {
-            if (!cancelled && st === 'idle') setIsListeningReply(false);
+            if (cancelled || handled) return;
+            if (st === 'idle') {
+              setIsListeningReply(false);
+              if (retryCount < 3) {
+                retryCount += 1;
+                setTimeout(beginListening, 300);
+              }
+            }
           },
         }
       );
     };
+    startListeningRef.current = beginListening;
 
     const typeLabel =
       transaction.type === 'sale'
@@ -108,9 +120,13 @@ export const UndoConfirmModal: React.FC<UndoConfirmModalProps> = ({
         ? `₹${transaction.amount} ਦਾ ${typeLabel} ਵਾਪਸ ਲੈਣਾ ਹੈ? ਹਾਂ ਜਾਂ ਨਹੀਂ ਕਹੋ।`
         : `₹${transaction.amount} का ${typeLabel} वापस लेना है? हाँ या नहीं बोलें।`;
 
-    speechSynthesizer.speak(warningMsg, language).then(() => {
-      if (!cancelled) {
-        setTimeout(beginListening, 250);
+    // Cap TTS wait at 3.2s so Chrome speechSynthesis.onend quirks never block mic activation
+    Promise.race([
+      speechSynthesizer.speak(warningMsg, language),
+      new Promise<void>((resolve) => setTimeout(resolve, 3200)),
+    ]).then(() => {
+      if (!cancelled && !handled) {
+        setTimeout(beginListening, 200);
       }
     });
 
@@ -186,18 +202,33 @@ export const UndoConfirmModal: React.FC<UndoConfirmModalProps> = ({
           )}
         </div>
 
-        {isListeningReply && (
-          <div className="flex items-center justify-center space-x-2 text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-xl py-2 px-3">
-            <Mic className="w-4 h-4 animate-pulse" />
-            <span>
-              {language === 'en'
+        <button
+          type="button"
+          onClick={() => {
+            speechSynthesizer.stop();
+            startListeningRef.current();
+          }}
+          className={`w-full flex items-center justify-center space-x-2 text-xs font-bold rounded-xl py-2.5 px-3 border transition-all ${
+            isListeningReply
+              ? 'text-blue-700 bg-blue-50 border-blue-200'
+              : 'text-slate-600 bg-slate-50 hover:bg-slate-100 border-slate-200'
+          }`}
+        >
+          <Mic className={`w-4 h-4 ${isListeningReply ? 'animate-pulse text-blue-600' : 'text-slate-500'}`} />
+          <span>
+            {isListeningReply
+              ? language === 'en'
                 ? 'Listening… Say "Yes" to undo or "No" to keep'
                 : language === 'pa'
                 ? 'ਸੁਣ ਰਿਹਾ ਹਾਂ… "ਹਾਂ" ਜਾਂ "ਨਹੀਂ" ਕਹੋ'
-                : 'सुन रहा हूँ… "हाँ" या "नहीं" बोलें'}
-            </span>
-          </div>
-        )}
+                : 'सुन रहा हूँ… "हाँ" या "नहीं" बोलें'
+              : language === 'en'
+              ? 'Tap here & say "Yes" to undo'
+              : language === 'pa'
+              ? 'ਬੋਲਣ ਲਈ ਟੈਪ ਕਰੋ: "ਹਾਂ" ਜਾਂ "ਨਹੀਂ"'
+              : 'बोलने के लिए टैप करें: "हाँ" या "नहीं"'}
+          </span>
+        </button>
 
         <div className="grid grid-cols-2 gap-3 pt-1">
           <button
